@@ -78,4 +78,18 @@ Shadow Attack/
     ├── player.js       # Smooth movement, Shadow Dash, player rendering
     ├── shadow.js       # Trail weaving, Eclipse detection, Shadow Attack execution
     └── ui.js           # Menus, Level Select, Instructions, Pause, Win/Lose & localStorage
+└── tests/
+    └── verify_game.js  # Automated Node verification suite for both levels & mechanics
 ```
+
+---
+
+## Automated Verification
+
+Run the zero-dependency verification suite with Node.js:
+
+```bash
+node tests/verify_game.js
+```
+
+This checks UI transitions, Level 1 tutorial & wave progression, Eclipse loop detection, safe wave spawns, Level 2 Shadow Energy limits, Conduit Switches, Pulse Obelisk armor-strip/stun, Sanctum Locks, Win/Game Over states, and `localStorage` persistence.
