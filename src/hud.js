@@ -16,6 +16,10 @@
       this.bannerEl = document.getElementById('hud-banner');
       this.bannerBadgeEl = document.getElementById('hud-banner-badge');
       this.bannerTextEl = document.getElementById('hud-banner-text');
+      this.bossBarEl = document.getElementById('hud-boss-bar');
+      this.bossNameEl = document.getElementById('hud-boss-name');
+      this.bossPhaseEl = document.getElementById('hud-boss-phase');
+      this.bossFillEl = document.getElementById('hud-boss-fill');
       this.muteBtn = document.getElementById('btn-hud-mute');
 
       this._cache = {};
@@ -137,6 +141,29 @@
         }
       } else {
         this.bannerEl.classList.add('hidden');
+      }
+
+      // Boss Health Bar (for Shadow Lord & Sentinel bosses)
+      const boss = (state.enemies || []).find(
+        (e) => e.alive && (e.type === 'shadow_lord' || e.type === 'sentinel')
+      );
+      if (boss) {
+        this.bossBarEl.classList.remove('hidden');
+        const bossPct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+        const phaseLabel = boss.type === 'shadow_lord'
+          ? `PHASE ${boss.bossPhase === 1 ? 'I' : boss.bossPhase === 2 ? 'II' : 'III'}${boss.invulnerable ? ' • SHIELDED' : ''}`
+          : (boss.invulnerable ? 'SHIELDED' : 'EXPOSED');
+        const bossKey = `${boss.name}|${Math.round(boss.hp)}|${phaseLabel}`;
+        if (this._cache.bossKey !== bossKey) {
+          this._cache.bossKey = bossKey;
+          this.bossNameEl.textContent = boss.name.toUpperCase();
+          this.bossPhaseEl.textContent = phaseLabel;
+          this.bossFillEl.style.width = `${bossPct.toFixed(1)}%`;
+          this.bossFillEl.classList.toggle('shielded', Boolean(boss.invulnerable));
+        }
+      } else if (this._cache.bossKey !== null) {
+        this._cache.bossKey = null;
+        this.bossBarEl.classList.add('hidden');
       }
     }
   }

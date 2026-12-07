@@ -17,12 +17,22 @@ function makeClassList() {
 
 function makeElement(id = '') {
   const listeners = {};
-  return {
+  let _innerHTML = '';
+  const classList = makeClassList();
+  const el = {
     id,
     textContent: '',
-    innerHTML: '',
+    get innerHTML() { return _innerHTML; },
+    set innerHTML(val) {
+      _innerHTML = String(val);
+      if (_innerHTML === '') el.children.length = 0;
+    },
+    get className() { return ''; },
+    set className(val) {
+      String(val).split(/\s+/).filter(Boolean).forEach((c) => classList.add(c));
+    },
     style: {},
-    classList: makeClassList(),
+    classList,
     children: [],
     appendChild(child) { this.children.push(child); },
     addEventListener(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
@@ -30,6 +40,7 @@ function makeElement(id = '') {
     querySelector() { return makeElement(); },
     getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 600 }; }
   };
+  return el;
 }
 
 const elements = {};
@@ -120,10 +131,30 @@ assert(!getEl('screen-menu').classList.contains('hidden'));
 
 getEl('btn-levels').click();
 assert(!getEl('screen-levels').classList.contains('hidden'));
-assert.strictEqual(getEl('level-cards').children.length, 2, 'Level Select should render 2 level cards');
+assert.strictEqual(getEl('level-cards').children.length, 5, 'Level Select should render 5 level cards');
+assert.strictEqual(context.SA.LEVEL_METADATA.length, 5, 'LEVEL_METADATA should define 5 levels');
+assert.strictEqual(game.ui.isLevelUnlocked(1), true, 'Level 1 must be unlocked initially');
+for (let id = 2; id <= 5; id++) {
+  assert.strictEqual(game.ui.isLevelUnlocked(id), false, `Level ${id} must start locked`);
+  assert.strictEqual(game.startLevel(id), false, `Locked Level ${id} must not launch`);
+}
+
+// Verify Pause, Restart, Return to Menu, and Game Over never unlock Level 2
+assert.strictEqual(game.startLevel(1), true);
+game.togglePause();
+assert.strictEqual(game.ui.isLevelUnlocked(2), false, 'Pause must not unlock Level 2');
+game.restartLevel();
+assert.strictEqual(game.ui.isLevelUnlocked(2), false, 'Restart must not unlock Level 2');
+game.player.invulnTimer = 0;
+game.player.hp = 1;
+game.player.takeDamage(1, 0, 0, game.effects);
+game._triggerGameOver('test');
+assert.strictEqual(game.ui.isLevelUnlocked(2), false, 'Game Over must not unlock Level 2');
+game.returnToMenu();
+assert.strictEqual(game.ui.isLevelUnlocked(2), false, 'Returning to menu must not unlock Level 2');
 
 // 2. Test Level 1 Start & Tutorial Progression
-game.startLevel(1);
+assert.strictEqual(game.startLevel(1), true);
 assert.strictEqual(game.state, 'playing');
 assert.strictEqual(game.level.levelId, 1);
 assert.strictEqual(game.shadow.resourceLimited, false);
@@ -189,8 +220,12 @@ for (const e of game.enemies) e.takeDamage(200, false, game.player, game.effects
 game._updateGameplay(1 / 60);
 assert.strictEqual(game.state, 'win', 'Level 1 should enter win state after Final Wave');
 assert(getEl('win-subtitle').textContent.includes('Time Bonus'), 'Win screen should show bonus breakdown');
-const savedAfterL1 = JSON.parse(storage['shadowAttack_progress_v1']);
-assert.strictEqual(savedAfterL1.levels[1].completed, true, 'Level 1 completion should persist in localStorage');
+const savedAfterL1 = JSON.parse(storage['shadowAttack_progress_v2']);
+assert.strictEqual(savedAfterL1.levels[1].completed, true, 'Level 1 completion should persist in localStorage v2');
+assert.strictEqual(savedAfterL1.levels[2].unlocked, true, 'Level 2 should unlock after winning Level 1');
+assert.strictEqual(savedAfterL1.levels[3].unlocked, false, 'Level 3 should remain locked until Level 2 is won');
+assert.strictEqual(game.startLevel(1), true, 'Completed Level 1 must remain replayable');
+assert.strictEqual(game.startLevel(3), false, 'Locked Level 3 must remain blocked');
 
 // 3. Test Pause, Resume, Restart
 game.startLevel(1);
@@ -202,18 +237,26 @@ game.restartLevel();
 assert.strictEqual(game.state, 'playing');
 assert.strictEqual(game.score, 0);
 
-// 4. Test Level 2: Resource Limit, Switches, Barriers, Obelisk, Sentinel Boss
+// 4. Test Level 2 (The Forgotten Forest): Resource Limit, Switches, Barriers, Obelisk, Sentinel Boss
 game.startLevel(2);
 assert.strictEqual(game.level.levelId, 2);
+assert.strictEqual(game.level.config.name, 'The Forgotten Forest');
 assert.strictEqual(game.shadow.resourceLimited, true);
 const startEnergy = game.shadow.energy;
 assert.strictEqual(startEnergy, 100);
 
-// Move to verify energy drains
+// Move to verify energy drains, then collect a Shadow Crystal to verify refill
 game.input.keys.add('KeyA');
 for (let i = 0; i < 30; i++) game._updateGameplay(1 / 60);
 game.input.keys.delete('KeyA');
 assert(game.shadow.energy < startEnergy, 'Moving in Level 2 should consume Shadow Energy');
+const crystal = game.level.pickups[0];
+const energyBeforeCrystal = game.shadow.energy;
+game.player.x = crystal.x;
+game.player.y = crystal.y;
+game._updateGameplay(1 / 60);
+assert.strictEqual(crystal.active, false, 'Shadow Crystal should be collected');
+assert(game.shadow.energy > energyBeforeCrystal, 'Collecting Shadow Crystal should restore Shadow Energy');
 
 // Strike West Conduit switch with shadow attack -> barrier should lower
 const westSw = game.level.switches.find((s) => s.id === 'sw_west');
@@ -266,8 +309,143 @@ assert.strictEqual(boss.invulnerable, false, 'Sentinel shield must break after b
 for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
 game._updateGameplay(1 / 60);
 assert.strictEqual(game.state, 'win', 'Level 2 should win after defeating Sentinel');
+assert.strictEqual(game.ui.isLevelUnlocked(3), true, 'Level 3 should unlock after winning Level 2');
+assert.strictEqual(game.ui.isLevelUnlocked(4), false, 'Level 4 should remain locked');
 
-// 5. Test Game Over when player HP drops to 0
+// Refresh Level Select cards and check statuses
+game.ui.renderLevelCards();
+assert.strictEqual(getEl('level-cards').children.length, 5);
+assert(getEl('level-cards').children[0].classList.contains('cleared'), 'Level 1 card should be cleared');
+assert(getEl('level-cards').children[1].classList.contains('cleared'), 'Level 2 card should be cleared');
+assert(getEl('level-cards').children[2].classList.contains('unlocked'), 'Level 3 card should be unlocked');
+assert(getEl('level-cards').children[3].classList.contains('locked'), 'Level 4 card should be locked');
+assert(getEl('level-cards').children[4].classList.contains('locked'), 'Level 5 card should be locked');
+
+// 5. Test Level 3 (The Shadow Dungeon): Moving blocks, Floor traps, Timed Chrono Runes
+assert.strictEqual(game.startLevel(3), true);
+assert.strictEqual(game.level.config.name, 'The Shadow Dungeon');
+const mb = game.level.barriers.find((b) => b.kind === 'moving_block');
+assert(mb, 'Level 3 must contain moving dungeon blocks');
+const mbStartY = mb.y;
+for (let i = 0; i < 20; i++) game._updateGameplay(1 / 60);
+assert(mb.y !== mbStartY, 'Moving dungeon block must oscillate over time');
+
+// Verify active floor trap damages non-dashing player
+const trap1 = game.level.traps[0];
+trap1.timer = trap1.cycle - 0.5;
+game.player.invulnTimer = 0;
+const hpBeforeTrap = game.player.hp;
+game.player.x = trap1.x + trap1.w / 2;
+game.player.y = trap1.y + trap1.h / 2;
+game._updateGameplay(1 / 60);
+assert.strictEqual(trap1.state, 'active', 'Trap should enter active state');
+assert.strictEqual(game.player.hp, hpBeforeTrap - 1, 'Active floor trap should damage player');
+
+// Clear Wave 1 -> Wave 2 (Timed Chrono Runes)
+for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.level.phase, 1, 'Level 3 should reach Wave 2 (Timed Rune Trial)');
+const vault = game.level.barriers.find((b) => b.id === 'b_vault');
+assert.strictEqual(vault.active, true, 'Vault barrier should be active in Wave 2');
+const chronoA = game.level.switches[0];
+const chronoB = game.level.switches[1];
+game.level.handleTargetHit(chronoA, game.enemies, game.shadow, game.effects);
+assert.strictEqual(chronoA.active, true);
+// Simulate timer expiring before Rune B is hit -> Chrono A resets
+chronoA.timer = 0.01;
+game._updateGameplay(0.05);
+assert.strictEqual(chronoA.active, false, 'Expired Chrono Rune should reset cleanly');
+
+// Hit both Chrono Runes within window -> Vault Barrier shatters
+game.level.handleTargetHit(chronoA, game.enemies, game.shadow, game.effects);
+game.level.handleTargetHit(chronoB, game.enemies, game.shadow, game.effects);
+assert.strictEqual(vault.active, false, 'Lighting both Chrono Runes must shatter Vault Barrier');
+
+// Clear Wave 2 -> Wave 3 (Dungeon Sentinel) -> Win -> Unlocks Level 4
+for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.level.phase, 2, 'Level 3 should reach Wave 3 (Dungeon Sentinel)');
+for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.state, 'win', 'Level 3 should win after defeating Dungeon Sentinel');
+assert.strictEqual(game.ui.isLevelUnlocked(4), true, 'Level 4 should unlock after winning Level 3');
+assert.strictEqual(game.ui.isLevelUnlocked(5), false, 'Level 5 must remain locked');
+
+// 6. Test Level 4 (Eclipse Fortress): 3 Gates, Dual Obelisks, 3 Waves, 3-Lock Sentinel
+assert.strictEqual(game.startLevel(4), true);
+assert.strictEqual(game.level.config.name, 'Eclipse Fortress');
+assert.strictEqual(game.level.obelisks.length, 2, 'Level 4 should have Dual Obelisks');
+assert.strictEqual(game.level.switches.length, 3, 'Level 4 should have 3 Gate Switches');
+// Trigger an obelisk & gate switch
+game.level.handleTargetHit(game.level.obelisks[0], game.enemies, game.shadow, game.effects);
+assert(game.level.obelisks[0].cooldown > 0, 'Left Obelisk should fire and enter cooldown');
+game.level.handleTargetHit(game.level.switches[0], game.enemies, game.shadow, game.effects);
+assert.strictEqual(game.level.barriers.find((b) => b.id === 'b_gate_w').active, false, 'West Fortress Gate should drop');
+
+// Clear Wave 1 & Wave 2 -> Wave 3 (Triple Seal Sentinel)
+for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.level.phase, 1, 'Level 4 should reach Wave 2');
+for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.level.phase, 2, 'Level 4 should reach Wave 3 (Fortress Sentinel)');
+const fBoss = game.enemies.find((e) => e.type === 'sentinel');
+assert(fBoss && fBoss.invulnerable === true, 'Fortress Sentinel must start invulnerable');
+for (const sw of game.level.switches) {
+  game.level.handleTargetHit(sw, game.enemies, game.shadow, game.effects);
+}
+assert.strictEqual(fBoss.invulnerable, false, 'All 3 Fortress Locks must break Sentinel shield');
+for (const e of game.enemies) e.takeDamage(500, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.state, 'win', 'Level 4 should win after clearing Fortress Finale');
+assert.strictEqual(game.ui.isLevelUnlocked(5), true, 'Level 5 should unlock after winning Level 4');
+
+// 7. Test Level 5 (The Eternal Eclipse): Shadow Lord 3-Phase Boss, HUD Bar, Victory Sequence
+assert.strictEqual(game.startLevel(5), true);
+assert.strictEqual(game.level.config.name, 'The Eternal Eclipse');
+const lord = game.enemies.find((e) => e.type === 'shadow_lord');
+assert(lord, 'Level 5 must spawn The Shadow Lord');
+assert.strictEqual(lord.bossPhase, 1);
+assert(!getEl('hud-boss-bar').classList.contains('hidden'), 'Boss health bar must be visible in Level 5');
+
+// Push Shadow Lord into Phase 2 (< 66% HP)
+lord.takeDamage(230, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(lord.bossPhase, 2, 'Shadow Lord should enter Phase 2');
+assert.strictEqual(lord.invulnerable, true, 'Shadow Lord Phase 2 should activate Eclipse Ward');
+assert.strictEqual(game.level.switches.every((s) => !s.disabled), true, 'Phase 2 should enable Eclipse Pylons');
+
+// Shatter Eclipse Pylons to expose Shadow Lord
+for (const sw of game.level.switches) {
+  game.level.handleTargetHit(sw, game.enemies, game.shadow, game.effects);
+}
+assert.strictEqual(lord.invulnerable, false, 'Shattering both Eclipse Pylons should expose Shadow Lord');
+
+// Push Shadow Lord into Phase 3 (< 33% HP)
+lord.takeDamage(210, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(lord.bossPhase, 3, 'Shadow Lord should enter Phase 3');
+assert.strictEqual(lord.invulnerable, false);
+
+// Defeat Shadow Lord & remaining shades -> triggers Victory Sequence -> Grand Victory Screen
+for (const e of game.enemies) e.takeDamage(600, true, game.player, game.effects);
+game._updateGameplay(1 / 60);
+assert.strictEqual(game.state, 'victory_anim', 'Defeating Level 5 should start celebratory victory animation');
+for (let i = 0; i < 80; i++) {
+  if (game.state === 'victory_anim') game._updateVictorySequence(1 / 60);
+}
+assert.strictEqual(game.state, 'win', 'Victory animation should transition to final Grand Victory Screen');
+assert(!getEl('win-grand-badge').classList.contains('hidden'), 'Level 5 win must display Grand Victory badge');
+assert(getEl('btn-win-next').classList.contains('hidden'), 'Level 5 win should hide Next Level button');
+
+// Verify simulated browser reload preserves all 5 unlocked/completed levels
+const reloadedUI = new context.SA.UIManager(game);
+for (let id = 1; id <= 5; id++) {
+  assert.strictEqual(reloadedUI.isLevelUnlocked(id), true, `Reloaded Level ${id} must remain unlocked`);
+  assert.strictEqual(reloadedUI.isLevelCompleted(id), true, `Reloaded Level ${id} must remain completed`);
+}
+
+// 8. Test Game Over when player HP drops to 0
 game.startLevel(2);
 game.player.invulnTimer = 0;
 game.player.hp = 1;
@@ -276,5 +454,20 @@ stalker.x = game.player.x;
 stalker.y = game.player.y;
 game._updateGameplay(1 / 60);
 assert.strictEqual(game.state, 'gameover', 'Should trigger gameover when player HP reaches 0');
+
+// 9. Test migration from legacy shadowAttack_progress_v1
+delete storage['shadowAttack_progress_v2'];
+storage['shadowAttack_progress_v1'] = JSON.stringify({
+  levels: {
+    1: { completed: true, bestScore: 2400, bestTime: 41.5 },
+    2: { completed: false, bestScore: 300, bestTime: null }
+  }
+});
+const migratedUI = new context.SA.UIManager(game);
+assert.strictEqual(migratedUI.isLevelCompleted(1), true, 'Legacy Level 1 completion should migrate');
+assert.strictEqual(migratedUI.progress.levels[1].bestScore, 2400, 'Legacy Level 1 score should migrate');
+assert.strictEqual(migratedUI.isLevelUnlocked(2), true, 'Migrated completed Level 1 should unlock Level 2');
+assert.strictEqual(migratedUI.isLevelUnlocked(3), false, 'Migrated incomplete Level 2 should keep Level 3 locked');
+assert(storage['shadowAttack_progress_v2'], 'Migration should write shadowAttack_progress_v2');
 
 console.log('ALL_TESTS_PASSED');

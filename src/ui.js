@@ -1,7 +1,9 @@
 (function (SA) {
   'use strict';
 
-  const PROGRESS_KEY = 'shadowAttack_progress_v1';
+  const PROGRESS_KEY = 'shadowAttack_progress_v2';
+  const LEGACY_PROGRESS_KEY = 'shadowAttack_progress_v1';
+  const TOTAL_LEVELS = 5;
 
   class UIManager {
     constructor(game) {
@@ -26,29 +28,71 @@
       this.syncMuteUI();
     }
 
-    _loadProgress() {
-      const defaults = {
-        levels: {
-          1: { completed: false, bestScore: 0, bestTime: null },
-          2: { completed: false, bestScore: 0, bestTime: null }
-        }
-      };
-      try {
-        const raw = localStorage.getItem(PROGRESS_KEY);
-        if (!raw) return defaults;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.levels) {
-          return {
-            levels: {
-              1: { ...defaults.levels[1], ...(parsed.levels[1] || {}) },
-              2: { ...defaults.levels[2], ...(parsed.levels[2] || {}) }
-            }
+    _createDefaultProgress() {
+      const levels = {};
+      for (let id = 1; id <= TOTAL_LEVELS; id++) {
+        levels[id] = {
+          unlocked: id === 1,
+          completed: false,
+          bestScore: 0,
+          bestTime: null
+        };
+      }
+      return { version: 2, levels };
+    }
+
+    _sanitizeProgress(rawLevels) {
+      const result = this._createDefaultProgress();
+      if (!rawLevels || typeof rawLevels !== 'object') return result;
+
+      for (let id = 1; id <= TOTAL_LEVELS; id++) {
+        const src = rawLevels[id] || rawLevels[String(id)];
+        if (src && typeof src === 'object') {
+          result.levels[id] = {
+            unlocked: id === 1 ? true : Boolean(src.unlocked),
+            completed: Boolean(src.completed),
+            bestScore: typeof src.bestScore === 'number' && src.bestScore > 0 ? src.bestScore : 0,
+            bestTime: typeof src.bestTime === 'number' && src.bestTime >= 0 ? src.bestTime : null
           };
+        }
+      }
+
+      // Enforce sequential unlock invariant: completing Level N ensures Level N+1 is unlocked
+      result.levels[1].unlocked = true;
+      for (let id = 2; id <= TOTAL_LEVELS; id++) {
+        if (result.levels[id - 1].completed) {
+          result.levels[id].unlocked = true;
+        } else if (!result.levels[id - 1].unlocked) {
+          result.levels[id].unlocked = false;
+        }
+      }
+      return result;
+    }
+
+    _loadProgress() {
+      try {
+        const rawV2 = localStorage.getItem(PROGRESS_KEY);
+        if (rawV2) {
+          const parsedV2 = JSON.parse(rawV2);
+          if (parsedV2 && parsedV2.levels) {
+            return this._sanitizeProgress(parsedV2.levels);
+          }
+        }
+
+        // Safely migrate legacy shadowAttack_progress_v1 if present
+        const rawV1 = localStorage.getItem(LEGACY_PROGRESS_KEY);
+        if (rawV1) {
+          const parsedV1 = JSON.parse(rawV1);
+          if (parsedV1 && parsedV1.levels) {
+            const migrated = this._sanitizeProgress(parsedV1.levels);
+            localStorage.setItem(PROGRESS_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
         }
       } catch (_) {
         // Ignore storage errors and use defaults
       }
-      return defaults;
+      return this._createDefaultProgress();
     }
 
     _saveProgress() {
@@ -59,8 +103,23 @@
       }
     }
 
+    isLevelUnlocked(levelId) {
+      const entry = this.progress.levels[levelId];
+      return Boolean(entry && entry.unlocked);
+    }
+
+    isLevelCompleted(levelId) {
+      const entry = this.progress.levels[levelId];
+      return Boolean(entry && entry.completed);
+    }
+
     recordLevelWin(levelId, score, elapsedTime) {
-      const entry = this.progress.levels[levelId] || { completed: false, bestScore: 0, bestTime: null };
+      const entry = this.progress.levels[levelId] || {
+        unlocked: true,
+        completed: false,
+        bestScore: 0,
+        bestTime: null
+      };
       let isNewBest = false;
 
       if (score > entry.bestScore) {
@@ -71,19 +130,20 @@
         entry.bestTime = elapsedTime;
         isNewBest = true;
       }
+      entry.unlocked = true;
       entry.completed = true;
       this.progress.levels[levelId] = entry;
+
+      if (levelId < TOTAL_LEVELS && this.progress.levels[levelId + 1]) {
+        this.progress.levels[levelId + 1].unlocked = true;
+      }
+
       this._saveProgress();
       return isNewBest;
     }
 
     resetProgress() {
-      this.progress = {
-        levels: {
-          1: { completed: false, bestScore: 0, bestTime: null },
-          2: { completed: false, bestScore: 0, bestTime: null }
-        }
-      };
+      this.progress = this._createDefaultProgress();
       this._saveProgress();
       this.renderLevelCards();
     }
@@ -180,8 +240,12 @@
 
       // Win Screen
       document.getElementById('btn-win-next').addEventListener('click', () => {
-        const nextId = this.game.currentLevelId === 1 ? 2 : 1;
-        this.transitionTo(() => this.game.startLevel(nextId));
+        const nextId = this.game.currentLevelId + 1;
+        if (nextId <= TOTAL_LEVELS && this.isLevelUnlocked(nextId)) {
+          this.transitionTo(() => this.game.startLevel(nextId));
+        } else {
+          this.transitionTo(() => this.game.returnToMenu());
+        }
       });
 
       document.getElementById('btn-win-replay').addEventListener('click', () => {
@@ -242,13 +306,32 @@
     renderLevelCards() {
       this.levelCardsEl.innerHTML = '';
       for (const meta of SA.LEVEL_METADATA) {
-        const stats = this.progress.levels[meta.id] || { completed: false, bestScore: 0, bestTime: null };
+        const stats = this.progress.levels[meta.id] || {
+          unlocked: meta.id === 1,
+          completed: false,
+          bestScore: 0,
+          bestTime: null
+        };
+        const isUnlocked = Boolean(stats.unlocked);
+        const isCompleted = Boolean(stats.completed);
+
         const card = document.createElement('div');
-        card.className = 'level-card';
+        card.className = 'level-card' + (isCompleted ? ' cleared' : isUnlocked ? ' unlocked' : ' locked');
 
         const bestTimeStr = stats.bestTime !== null ? this.game.hud.formatTime(stats.bestTime) : '--:--.-';
-        const statusText = stats.completed ? '★ CLEARED' : meta.difficulty.toUpperCase();
-        const statusClass = stats.completed ? 'level-status cleared' : 'level-status';
+        let statusText = '🔒 LOCKED';
+        let statusClass = 'level-status locked';
+        if (isCompleted) {
+          statusText = '★ COMPLETED';
+          statusClass = 'level-status cleared';
+        } else if (isUnlocked) {
+          statusText = 'UNLOCKED';
+          statusClass = 'level-status unlocked';
+        }
+
+        const btnMarkup = isUnlocked
+          ? `<button class="btn btn-primary btn-sm level-play-btn" data-level-id="${meta.id}">${isCompleted ? 'REPLAY' : 'PLAY'} LEVEL ${meta.id}</button>`
+          : `<button class="btn btn-locked btn-sm level-play-btn" data-level-id="${meta.id}" disabled aria-disabled="true">🔒 LOCKED</button>`;
 
         card.innerHTML = `
           <div>
@@ -257,6 +340,7 @@
               <span class="${statusClass}">${statusText}</span>
             </div>
             <h3>${meta.name}</h3>
+            <span class="level-difficulty">Difficulty: ${meta.difficulty}</span>
             <p>${meta.description}</p>
           </div>
           <div>
@@ -264,16 +348,16 @@
               <span>BEST: ${stats.bestScore.toLocaleString()}</span>
               <span>TIME: ${bestTimeStr}</span>
             </div>
-            <button class="btn btn-primary btn-sm" style="width: 100%; margin-top: 10px;" data-level-id="${meta.id}">
-              PLAY LEVEL ${meta.id}
-            </button>
+            ${btnMarkup}
           </div>
         `;
 
-        card.querySelector('button').addEventListener('click', () => {
-          SA.audio.init();
-          this.transitionTo(() => this.game.startLevel(meta.id));
-        });
+        if (isUnlocked) {
+          card.querySelector('button').addEventListener('click', () => {
+            SA.audio.init();
+            this.transitionTo(() => this.game.startLevel(meta.id));
+          });
+        }
 
         this.levelCardsEl.appendChild(card);
       }
@@ -281,10 +365,15 @@
 
     showWinScreen({ levelId, score, timeBonus = 0, hpBonus = 0, elapsedTime, maxCombo, eclipseHits, isNewBest }) {
       const meta = SA.LEVEL_METADATA.find((m) => m.id === levelId);
-      document.getElementById('win-title').textContent = meta ? meta.name.toUpperCase() : 'VICTORY';
-      const baseMsg = levelId === 1
-        ? 'You mastered the Shadow Trail.'
-        : 'You conquered the Shadow Sentinel!';
+      const isFinalVictory = levelId === TOTAL_LEVELS;
+      document.getElementById('win-eyebrow').textContent = isFinalVictory ? 'CAMPAIGN VICTORY' : 'MISSION COMPLETE';
+      document.getElementById('win-title').textContent = isFinalVictory
+        ? 'ETERNAL ECLIPSE CONQUERED'
+        : (meta ? meta.name.toUpperCase() : 'VICTORY');
+      document.getElementById('win-grand-badge').classList.toggle('hidden', !isFinalVictory);
+      const baseMsg = isFinalVictory
+        ? 'The Shadow Lord is vanquished! You have mastered all 5 trials of Shadow Attack!'
+        : `Level ${levelId} cleared!`;
       document.getElementById('win-subtitle').textContent =
         `${baseMsg} (Time Bonus +${timeBonus}, Health Bonus +${hpBonus})`;
 
@@ -297,8 +386,9 @@
       bestBadge.classList.toggle('hidden', !isNewBest);
 
       const nextBtn = document.getElementById('btn-win-next');
-      if (levelId === 1) {
-        nextBtn.textContent = 'NEXT LEVEL: SHADOW CONTROL →';
+      const nextMeta = SA.LEVEL_METADATA.find((m) => m.id === levelId + 1);
+      if (nextMeta && this.isLevelUnlocked(nextMeta.id)) {
+        nextBtn.textContent = `NEXT LEVEL: ${nextMeta.name.toUpperCase()} →`;
         nextBtn.classList.remove('hidden');
       } else {
         nextBtn.classList.add('hidden');

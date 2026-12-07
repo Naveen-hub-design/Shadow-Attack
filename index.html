@@ -48,11 +48,22 @@
               <div class="energy-bar-track">
                 <div id="hud-energy-fill" class="energy-bar-fill" style="width: 100%"></div>
               </div>
-              <div class="hud-actions">
+            <div class="hud-actions">
                 <button id="btn-hud-mute" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
                 <button id="btn-hud-restart" class="icon-btn" title="Restart Level (R)" aria-label="Restart Level">↻</button>
                 <button id="btn-hud-pause" class="icon-btn" title="Pause Game (P / Esc)" aria-label="Pause Game">⏸</button>
               </div>
+            </div>
+          </div>
+
+          <!-- Boss Health Bar (visible during Sentinel / Shadow Lord encounters) -->
+          <div id="hud-boss-bar" class="hud-boss-bar hidden">
+            <div class="boss-bar-header">
+              <span id="hud-boss-name" class="boss-name">THE SHADOW LORD</span>
+              <span id="hud-boss-phase" class="boss-phase">PHASE I</span>
+            </div>
+            <div class="boss-bar-track">
+              <div id="hud-boss-fill" class="boss-bar-fill" style="width: 100%"></div>
             </div>
           </div>
 
@@ -133,7 +144,7 @@
 
               <div class="guide-block">
                 <h3>4. Switches &amp; Shadow Resource</h3>
-                <p>In <strong>Level 2: Shadow Control</strong>, weaving consumes Shadow Energy. Strike <strong>Arcane Switches</strong> with your shadow to drop barriers and stun shielded wardens, and collect <strong>Shadow Crystals</strong>.</p>
+                <p>From <strong>Level 2 (The Forgotten Forest)</strong> onward, weaving consumes Shadow Energy. Strike <strong>Arcane Switches</strong> with your shadow to drop barriers and stun shielded wardens, and collect <strong>Shadow Crystals</strong>.</p>
               </div>
             </div>
 
@@ -160,8 +171,9 @@
         <!-- Screen: Win -->
         <section id="screen-win" class="ui-screen overlay-blur hidden">
           <div class="panel-card panel-compact">
-            <p class="eyebrow txt-cyan">MISSION COMPLETE</p>
+            <p id="win-eyebrow" class="eyebrow txt-cyan">MISSION COMPLETE</p>
             <h2 id="win-title">SHADOW AWAKENED</h2>
+            <div id="win-grand-badge" class="grand-badge hidden">👑 ETERNAL ECLIPSE CONQUERED — ALL 5 LEVELS COMPLETE 👑</div>
             <p id="win-subtitle" class="panel-desc">You mastered the shadow trail.</p>
 
             <div class="stats-grid">

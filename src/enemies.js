@@ -43,6 +43,14 @@
       speed: 62,
       score: 800,
       color: '#e11d48'
+    },
+    shadow_lord: {
+      name: 'The Shadow Lord',
+      radius: 34,
+      hp: 580,
+      speed: 68,
+      score: 2500,
+      color: '#d946ef'
     }
   };
 
@@ -82,6 +90,12 @@
 
       // Sentinel projectile timer
       this.shootTimer = 2.1;
+
+      // Shadow Lord multi-phase boss state
+      this.bossPhase = 1;
+      this.pendingPhaseEvent = 0;
+      this.spiralOffset = 0;
+      this.bossDashTimer = 4.2;
     }
 
     stun(duration) {
@@ -116,9 +130,26 @@
 
       if (sourcePos) {
         const pushAngle = Math.atan2(this.y - sourcePos.y, this.x - sourcePos.x);
-        const force = this.type === 'sentinel' ? 110 : 220;
+        const force = this.type === 'shadow_lord' ? 75 : (this.type === 'sentinel' ? 110 : 220);
         this.knockVx = Math.cos(pushAngle) * force;
         this.knockVy = Math.sin(pushAngle) * force;
+      }
+
+      if (this.type === 'shadow_lord' && this.hp > 0) {
+        const ratio = this.hp / this.maxHp;
+        if (this.bossPhase === 1 && ratio <= 0.66) {
+          this.bossPhase = 2;
+          this.pendingPhaseEvent = 2;
+          this.invulnerable = true;
+          this.aiState = 'chase';
+        } else if (this.bossPhase <= 2 && ratio <= 0.33) {
+          this.bossPhase = 3;
+          this.pendingPhaseEvent = 3;
+          this.invulnerable = false;
+          this.shielded = false;
+          this.speed = 92;
+          this.aiState = 'chase';
+        }
       }
 
       effects.spawnBurst(this.x, this.y, isEclipse ? '#38bdf8' : this.color, 10, 60, 200, 3);
@@ -170,6 +201,8 @@
         this._updateStriker(dt, dirX, dirY);
       } else if (this.type === 'sentinel') {
         this._updateSentinel(dt, dirX, dirY, projectiles, effects);
+      } else if (this.type === 'shadow_lord') {
+        this._updateShadowLord(dt, dirX, dirY, projectiles, effects);
       } else {
         this.angle = Math.atan2(dirY, dirX);
         this.vx = dirX * this.speed + this.knockVx;
@@ -247,18 +280,105 @@
       }
     }
 
+    _updateShadowLord(dt, dirX, dirY, projectiles, effects) {
+      this.angle += dt * (this.bossPhase === 3 ? 2.4 : 1.5);
+      this.bossDashTimer -= dt;
+
+      if (this.aiState === 'telegraph') {
+        this.aiTimer -= dt;
+        this.vx = this.knockVx * 0.3;
+        this.vy = this.knockVy * 0.3;
+        if (this.aiTimer <= 0) {
+          this.aiState = 'lunge';
+          this.aiTimer = 0.38;
+        }
+      } else if (this.aiState === 'lunge') {
+        this.aiTimer -= dt;
+        this.vx = this.lungeDir.x * 365 + this.knockVx;
+        this.vy = this.lungeDir.y * 365 + this.knockVy;
+        if (this.aiTimer <= 0) {
+          this.aiState = 'chase';
+          this.bossDashTimer = this.bossPhase === 3 ? 3.2 : 4.6;
+        }
+      } else {
+        const moveScale = this.invulnerable ? 0.55 : 1;
+        this.vx = dirX * this.speed * moveScale + this.knockVx;
+        this.vy = dirY * this.speed * moveScale + this.knockVy;
+
+        if (!this.invulnerable && this.bossDashTimer <= 0) {
+          this.aiState = 'telegraph';
+          this.aiTimer = 0.68;
+          this.lungeDir = { x: dirX, y: dirY };
+        }
+      }
+
+      this.shootTimer -= dt;
+      if (this.shootTimer <= 0) {
+        const baseAngle = Math.atan2(dirY, dirX);
+        if (this.bossPhase === 1) {
+          this.shootTimer = 1.9;
+          for (let i = -2; i <= 2; i++) {
+            const a = baseAngle + i * 0.22;
+            projectiles.push({
+              x: this.x + Math.cos(a) * (this.radius + 6),
+              y: this.y + Math.sin(a) * (this.radius + 6),
+              vx: Math.cos(a) * 195,
+              vy: Math.sin(a) * 195,
+              radius: 6,
+              life: 4.0,
+              color: '#e879f9'
+            });
+          }
+        } else if (this.bossPhase === 2) {
+          this.shootTimer = 1.65;
+          this.spiralOffset += 0.42;
+          for (let i = 0; i < 6; i++) {
+            const a = this.spiralOffset + (i / 6) * Math.PI * 2;
+            projectiles.push({
+              x: this.x + Math.cos(a) * (this.radius + 6),
+              y: this.y + Math.sin(a) * (this.radius + 6),
+              vx: Math.cos(a) * 175,
+              vy: Math.sin(a) * 175,
+              radius: 6.5,
+              life: 4.2,
+              color: this.invulnerable ? '#38bdf8' : '#c084fc'
+            });
+          }
+        } else {
+          this.shootTimer = 1.35;
+          this.spiralOffset += 0.35;
+          for (let i = 0; i < 10; i++) {
+            const a = this.spiralOffset + (i / 10) * Math.PI * 2;
+            projectiles.push({
+              x: this.x + Math.cos(a) * (this.radius + 6),
+              y: this.y + Math.sin(a) * (this.radius + 6),
+              vx: Math.cos(a) * 190,
+              vy: Math.sin(a) * 190,
+              radius: 6.5,
+              life: 4.2,
+              color: '#f43f5e'
+            });
+          }
+        }
+        effects.spawnRing(this.x, this.y, 58, '#d946ef', 2.5, 0.28);
+      }
+    }
+
     render(ctx, time) {
       if (!this.alive) return;
       ctx.save();
       ctx.translate(this.x, this.y);
 
-      // Striker telegraph line & aim reticle
-      if (this.type === 'striker' && this.aiState === 'telegraph') {
+      // Striker / Shadow Lord telegraph line & aim reticle
+      if ((this.type === 'striker' || this.type === 'shadow_lord') && this.aiState === 'telegraph') {
         ctx.save();
-        const tx = this.lungeDir.x * 165;
-        const ty = this.lungeDir.y * 165;
+        const reach = this.type === 'shadow_lord' ? 210 : 165;
+        const tx = this.lungeDir.x * reach;
+        const ty = this.lungeDir.y * reach;
         const pulse = 0.55 + Math.sin(time * 24) * 0.25;
-        ctx.strokeStyle = `rgba(251, 146, 60, ${pulse})`;
+        ctx.strokeStyle = this.type === 'shadow_lord'
+          ? `rgba(217, 70, 239, ${pulse})`
+          : `rgba(251, 146, 60, ${pulse})`;
         ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 6]);
         ctx.beginPath();
@@ -371,6 +491,37 @@
         ctx.beginPath();
         ctx.arc(0, 0, this.type === 'sentinel' ? 9 : 5.5, 0, Math.PI * 2);
         ctx.fill();
+      } else if (this.type === 'shadow_lord') {
+        // Multi-layered Shadow Lord eclipse crown
+        ctx.save();
+        ctx.rotate(this.angle * 0.65);
+        ctx.beginPath();
+        const pts = 10;
+        for (let i = 0; i < pts; i++) {
+          const a = (i / pts) * Math.PI * 2;
+          const r = i % 2 === 0 ? this.radius + 3 : this.radius * 0.68;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#090314';
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = this.bossPhase === 3 ? '#f43f5e' : '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = this.invulnerable ? '#38bdf8' : (this.bossPhase === 3 ? '#f43f5e' : '#fbbf24');
+        ctx.beginPath();
+        ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // Shade Stalker jagged diamond
         ctx.rotate(this.angle);
@@ -398,8 +549,8 @@
       }
 
       // Health bar (shown when damaged or boss)
-      if (this.hp < this.maxHp || this.type === 'sentinel') {
-        const barW = this.type === 'sentinel' ? 56 : 32;
+      if (this.hp < this.maxHp || this.type === 'sentinel' || this.type === 'shadow_lord') {
+        const barW = (this.type === 'sentinel' || this.type === 'shadow_lord') ? 62 : 32;
         const barH = 4;
         const bx = -barW / 2;
         const by = this.radius + 10;

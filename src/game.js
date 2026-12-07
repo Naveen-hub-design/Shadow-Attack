@@ -31,7 +31,7 @@
       this.enemies = [];
       this.projectiles = [];
 
-      this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'win' | 'gameover'
+      this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory_anim' | 'win' | 'gameover'
       this.currentLevelId = 1;
       this.score = 0;
       this.combo = 1;
@@ -40,6 +40,8 @@
       this.eclipseHits = 0;
       this.elapsedTime = 0;
       this.totalTime = 0;
+      this.victoryTimer = 0;
+      this.victoryBurstTick = 0;
       this.lastFrameTime = 0;
 
       // Ambient menu particles
@@ -52,11 +54,58 @@
         alpha: 0.15 + Math.random() * 0.45
       }));
 
-      this.backdropCanvas = this._buildBackdropCache();
+      this.backdropLevelId = 1;
+      this.backdropCanvas = this._buildBackdropCache(1);
       this._loop = this._loop.bind(this);
     }
 
-    _buildBackdropCache() {
+    _getLevelPalette(levelId) {
+      if (levelId === 2) {
+        return {
+          inner: '#0c1f24',
+          mid: '#061117',
+          outer: '#03060a',
+          grid: 'rgba(45, 212, 191, 0.08)',
+          border: 'rgba(45, 212, 191, 0.34)'
+        };
+      }
+      if (levelId === 3) {
+        return {
+          inner: '#15142b',
+          mid: '#0b0b1a',
+          outer: '#04040a',
+          grid: 'rgba(129, 140, 248, 0.09)',
+          border: 'rgba(129, 140, 248, 0.36)'
+        };
+      }
+      if (levelId === 4) {
+        return {
+          inner: '#211026',
+          mid: '#100816',
+          outer: '#050308',
+          grid: 'rgba(244, 63, 94, 0.08)',
+          border: 'rgba(232, 121, 249, 0.35)'
+        };
+      }
+      if (levelId === 5) {
+        return {
+          inner: '#1e0b2b',
+          mid: '#0a0514',
+          outer: '#020206',
+          grid: 'rgba(217, 70, 239, 0.1)',
+          border: 'rgba(56, 189, 248, 0.42)'
+        };
+      }
+      return {
+        inner: '#0f162e',
+        mid: '#080b18',
+        outer: '#04050a',
+        grid: 'rgba(139, 92, 246, 0.08)',
+        border: 'rgba(157, 92, 255, 0.32)'
+      };
+    }
+
+    _buildBackdropCache(levelId = 1) {
       if (typeof document.createElement !== 'function') return null;
       const off = document.createElement('canvas');
       if (!off || typeof off.getContext !== 'function') return null;
@@ -67,17 +116,18 @@
       const octx = off.getContext('2d');
       if (!octx) return null;
 
+      const pal = this._getLevelPalette(levelId);
       octx.save();
       octx.scale(this.dpr, this.dpr);
 
       const bgGrad = octx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.72);
-      bgGrad.addColorStop(0, '#0f162e');
-      bgGrad.addColorStop(0.6, '#080b18');
-      bgGrad.addColorStop(1, '#04050a');
+      bgGrad.addColorStop(0, pal.inner);
+      bgGrad.addColorStop(0.6, pal.mid);
+      bgGrad.addColorStop(1, pal.outer);
       octx.fillStyle = bgGrad;
       octx.fillRect(0, 0, w, h);
 
-      this._renderArenaGrid(octx, w, h);
+      this._renderArenaGrid(octx, w, h, pal);
       octx.restore();
       return off;
     }
@@ -89,6 +139,10 @@
     }
 
     startLevel(levelId) {
+      if (!this.ui.isLevelUnlocked(levelId)) {
+        SA.audio.playNoShadow();
+        return false;
+      }
       this.currentLevelId = levelId;
       this.score = 0;
       this.combo = 1;
@@ -96,15 +150,22 @@
       this.comboTimer = 0;
       this.eclipseHits = 0;
       this.elapsedTime = 0;
+      this.victoryTimer = 0;
+      this.victoryBurstTick = 0;
       this.effects.clear();
 
       this.level.load(levelId, this.player, this.shadow, this.enemies, this.projectiles, this.effects);
+      if (this.backdropLevelId !== levelId) {
+        this.backdropLevelId = levelId;
+        this.backdropCanvas = this._buildBackdropCache(levelId);
+      }
       this.input.endFrame();
       this.state = 'playing';
       this.ui.hideAllScreens();
       this.hud.show();
       this.hud.syncMuteIcon(SA.audio.isMuted());
       this.hud.update(this);
+      return true;
     }
 
     restartLevel() {
@@ -118,6 +179,10 @@
       this.projectiles.length = 0;
       this.shadow.reset();
       this.effects.clear();
+      if (this.backdropLevelId !== 1) {
+        this.backdropLevelId = 1;
+        this.backdropCanvas = this._buildBackdropCache(1);
+      }
       if (showMenuScreen) {
         this.ui.showScreen('menu');
       }
@@ -156,6 +221,8 @@
         } else {
           this._updateGameplay(dt);
         }
+      } else if (this.state === 'victory_anim') {
+        this._updateVictorySequence(dt);
       } else {
         this.effects.update(dt);
       }
@@ -313,12 +380,57 @@
         if (remove) this.projectiles.splice(i, 1);
       }
 
-      // 7. Update level objectives & waves
-      this.level.update(dt, this.player, this.shadow, this.enemies, this.effects);
+      // 7. Update level objectives, moving blocks, traps & waves
+      this.level.update(dt, this.player, this.shadow, this.enemies, this.effects, this.arena);
+
+      // Check active floor trap hazard damage
+      if (this.level.traps.length > 0) {
+        const hitTrap = this.level.checkTrapHits(this.player, this.enemies, this.effects);
+        if (hitTrap) {
+          const damaged = this.player.takeDamage(1, hitTrap.x + hitTrap.w / 2, hitTrap.y + hitTrap.h / 2, this.effects);
+          if (damaged && this.player.hp <= 0) {
+            this._triggerGameOver('Consumed by a dungeon void trap.');
+            return;
+          }
+        }
+      }
+
       this.effects.update(dt);
       this.hud.update(this);
 
       if (this.level.completed) {
+        if (this.currentLevelId === 5) {
+          this._startVictorySequence();
+        } else {
+          this._triggerWin();
+        }
+      }
+    }
+
+    _startVictorySequence() {
+      this.state = 'victory_anim';
+      this.victoryTimer = 1.15;
+      this.victoryBurstTick = 0;
+      this.projectiles.length = 0;
+      SA.audio.playWin();
+      this.effects.spawnRing(480, 300, 260, '#38bdf8', 5, 0.7);
+      this.effects.spawnText(480, 250, 'SHADOW LORD VANQUISHED!', '#fbbf24', 1.35);
+    }
+
+    _updateVictorySequence(dt) {
+      this.victoryTimer -= dt;
+      this.victoryBurstTick -= dt;
+      if (this.victoryBurstTick <= 0) {
+        this.victoryBurstTick = 0.22;
+        const bx = 180 + Math.random() * 600;
+        const by = 120 + Math.random() * 360;
+        const colors = ['#38bdf8', '#d946ef', '#fbbf24', '#a855f7'];
+        const c = colors[Math.floor(Math.random() * colors.length)];
+        this.effects.spawnBurst(bx, by, c, 20, 70, 240, 4);
+        this.effects.spawnRing(bx, by, 75, c, 3, 0.35);
+      }
+      this.effects.update(dt);
+      if (this.victoryTimer <= 0) {
         this._triggerWin();
       }
     }
@@ -405,7 +517,7 @@
       }
 
       // Apply camera shake during gameplay
-      if (this.state === 'playing' || this.state === 'gameover' || this.state === 'win') {
+      if (this.state === 'playing' || this.state === 'victory_anim' || this.state === 'gameover' || this.state === 'win') {
         const shake = this.effects.getShakeOffset();
         ctx.translate(shake.x, shake.y);
       }
@@ -465,10 +577,11 @@
       ctx.restore();
     }
 
-    _renderArenaGrid(ctx, w, h) {
+    _renderArenaGrid(ctx, w, h, pal = null) {
+      const palette = pal || this._getLevelPalette(this.currentLevelId);
       ctx.save();
       const step = 48;
-      ctx.strokeStyle = 'rgba(139, 92, 246, 0.08)';
+      ctx.strokeStyle = palette.grid;
       ctx.lineWidth = 1;
 
       for (let x = this.arena.margin; x <= w - this.arena.margin; x += step) {
@@ -486,7 +599,7 @@
 
       // Arena border frame
       const m = this.arena.margin;
-      ctx.strokeStyle = 'rgba(157, 92, 255, 0.32)';
+      ctx.strokeStyle = palette.border;
       ctx.lineWidth = 2;
       ctx.strokeRect(m, m, w - m * 2, h - m * 2);
 

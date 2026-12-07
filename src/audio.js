@@ -107,6 +107,12 @@
       this._tone(880, 1174.66, 0.14, 'triangle', 0.05, 0.04);
     }
 
+    playBossPhase() {
+      this.init();
+      this._tone(140, 420, 0.32, 'sawtooth', 0.14);
+      this._tone(280, 110, 0.38, 'triangle', 0.16, 0.08);
+    }
+
     playWin() {
       this.init();
       this._tone(392, 392, 0.14, 'triangle', 0.12, 0);
