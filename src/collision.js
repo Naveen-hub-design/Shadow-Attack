@@ -16,16 +16,19 @@
       return Math.hypot(bx - ax, by - ay);
     },
 
-    distToSegmentSq(px, py, ax, ay, bx, by) {
+    closestPointOnSegment(px, py, ax, ay, bx, by) {
       const abx = bx - ax;
       const aby = by - ay;
       const lenSq = abx * abx + aby * aby;
-      if (lenSq === 0) return this.distSq(px, py, ax, ay);
-      let t = ((px - ax) * abx + (py - ay) * aby) / lenSq;
-      t = this.clamp(t, 0, 1);
+      if (lenSq === 0) return { x: ax, y: ay, distSq: this.distSq(px, py, ax, ay) };
+      const t = this.clamp(((px - ax) * abx + (py - ay) * aby) / lenSq, 0, 1);
       const cx = ax + t * abx;
       const cy = ay + t * aby;
-      return this.distSq(px, py, cx, cy);
+      return { x: cx, y: cy, distSq: this.distSq(px, py, cx, cy) };
+    },
+
+    distToSegmentSq(px, py, ax, ay, bx, by) {
+      return this.closestPointOnSegment(px, py, ax, ay, bx, by).distSq;
     },
 
     circleIntersectsCircle(ax, ay, ar, bx, by, br) {

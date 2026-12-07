@@ -14,6 +14,7 @@
       this.baseDamage = 35;
 
       this.eclipseLoop = null;
+      this.targetLinks = [];
       this.cooldown = 0;
       this.lastAnchor = null;
 
@@ -39,6 +40,7 @@
       this.nodes.length = 0;
       this.afterimages.length = 0;
       this.eclipseLoop = null;
+      this.targetLinks = [];
       this.cooldown = 0;
       this.lastAnchor = null;
       this.energy = this.maxEnergy;
@@ -148,6 +150,16 @@
       const markedEnemies = new Set();
       const eclipsedEnemies = new Set();
       const markedSwitches = new Set();
+      this.targetLinks.length = 0;
+
+      for (const enemy of enemies) {
+        enemy.marked = false;
+        enemy.eclipsed = false;
+        enemy.markSource = null;
+      }
+      for (const sw of switches) {
+        sw.targeted = false;
+      }
 
       if (this.nodes.length < 2) {
         return { markedEnemies, eclipsedEnemies, markedSwitches };
@@ -155,32 +167,38 @@
 
       for (const enemy of enemies) {
         if (!enemy.alive) continue;
-        enemy.marked = false;
-        enemy.eclipsed = false;
 
         if (this.eclipseLoop && C.pointInPolygon(enemy.x, enemy.y, this.eclipseLoop)) {
+          const center = C.polygonAreaCentroid(this.eclipseLoop);
           enemy.marked = true;
           enemy.eclipsed = true;
+          enemy.markSource = center;
           markedEnemies.add(enemy);
           eclipsedEnemies.add(enemy);
+          this.targetLinks.push({ x1: center.x, y1: center.y, x2: enemy.x, y2: enemy.y, eclipse: true });
           continue;
         }
 
         const reach = this.hitRadius + enemy.radius;
         const reachSq = reach * reach;
+        let best = null;
         for (let i = 1; i < this.nodes.length; i++) {
           const a = this.nodes[i - 1];
           const b = this.nodes[i];
-          if (C.distToSegmentSq(enemy.x, enemy.y, a.x, a.y, b.x, b.y) <= reachSq) {
-            enemy.marked = true;
-            markedEnemies.add(enemy);
-            break;
+          const cp = C.closestPointOnSegment(enemy.x, enemy.y, a.x, a.y, b.x, b.y);
+          if (cp.distSq <= reachSq && (!best || cp.distSq < best.distSq)) {
+            best = cp;
           }
+        }
+        if (best) {
+          enemy.marked = true;
+          enemy.markSource = { x: best.x, y: best.y };
+          markedEnemies.add(enemy);
+          this.targetLinks.push({ x1: best.x, y1: best.y, x2: enemy.x, y2: enemy.y, eclipse: false });
         }
       }
 
       for (const sw of switches) {
-        sw.targeted = false;
         if (this.eclipseLoop && C.pointInPolygon(sw.x, sw.y, this.eclipseLoop)) {
           sw.targeted = true;
           markedSwitches.add(sw);
@@ -188,14 +206,19 @@
         }
         const reach = this.hitRadius + sw.radius;
         const reachSq = reach * reach;
+        let best = null;
         for (let i = 1; i < this.nodes.length; i++) {
           const a = this.nodes[i - 1];
           const b = this.nodes[i];
-          if (C.distToSegmentSq(sw.x, sw.y, a.x, a.y, b.x, b.y) <= reachSq) {
-            sw.targeted = true;
-            markedSwitches.add(sw);
-            break;
+          const cp = C.closestPointOnSegment(sw.x, sw.y, a.x, a.y, b.x, b.y);
+          if (cp.distSq <= reachSq && (!best || cp.distSq < best.distSq)) {
+            best = cp;
           }
+        }
+        if (best) {
+          sw.targeted = true;
+          markedSwitches.add(sw);
+          this.targetLinks.push({ x1: best.x, y1: best.y, x2: sw.x, y2: sw.y, eclipse: false });
         }
       }
 
@@ -253,7 +276,10 @@
       for (const enemy of markedEnemies) {
         const eclipsed = eclipsedEnemies.has(enemy);
         const rawDmg = (this.baseDamage + trailBonus) * (eclipsed ? 2 : 1);
-        const dealt = onEnemyHit(enemy, rawDmg, eclipsed, this.nodes[this.nodes.length - 1]);
+        const src = enemy.markSource || this.nodes[this.nodes.length - 1];
+        const slashAngle = Math.atan2(enemy.y - src.y, enemy.x - src.x);
+        effects.spawnSlash(enemy.x, enemy.y, slashAngle + 0.45, eclipsed ? 62 : 46, eclipsed ? '#38bdf8' : '#e879f9');
+        const dealt = onEnemyHit(enemy, rawDmg, eclipsed, src);
         if (dealt > 0) hitCount++;
         if (eclipsed) eclipseHits++;
       }
@@ -277,6 +303,7 @@
       // Consume the trail on strike
       this.nodes.length = 0;
       this.eclipseLoop = null;
+      this.targetLinks.length = 0;
       this.lastAnchor = { x: player.x, y: player.y };
 
       return {
@@ -388,6 +415,19 @@
           ctx.arc(n.x, n.y, (n.boosted ? 3.4 : 2.3) * posRatio, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        // Target tether preview lines from shadow trail to marked enemies/switches
+        for (const link of this.targetLinks) {
+          ctx.globalAlpha = 0.55;
+          ctx.strokeStyle = link.eclipse ? '#38bdf8' : '#c084fc';
+          ctx.lineWidth = link.eclipse ? 2 : 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(link.x1, link.y1);
+          ctx.lineTo(link.x2, link.y2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
       }
 
       ctx.restore();
