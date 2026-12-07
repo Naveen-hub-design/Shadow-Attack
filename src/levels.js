@@ -325,6 +325,28 @@
       }
     }
 
+    _pickSafeSpawn(x, y, player) {
+      if (C.dist(x, y, player.x, player.y) >= 165) {
+        return { x, y };
+      }
+      const candidates = [
+        { x: 140, y: 130 },
+        { x: 820, y: 130 },
+        { x: 140, y: 490 },
+        { x: 820, y: 490 }
+      ];
+      let best = candidates[0];
+      let bestDist = -1;
+      for (const pt of candidates) {
+        const d = C.dist(pt.x, pt.y, player.x, player.y);
+        if (d > bestDist) {
+          bestDist = d;
+          best = pt;
+        }
+      }
+      return best;
+    }
+
     _updateLevel1(player, shadow, enemies, aliveCount, effects) {
       if (this.phase === 0) {
         const progress = Math.min(100, Math.round((player.distanceMoved / 160) * 100));
@@ -361,12 +383,15 @@
         this.objectiveText = `Defeat Training Shades (${aliveCount} remaining)`;
         if (aliveCount === 0) {
           this.phase = 3;
-          enemies.push(
-            new SA.Enemy('stalker', 140, 140),
-            new SA.Enemy('stalker', 820, 140),
-            new SA.Enemy('stalker', 140, 490),
-            new SA.Enemy('stalker', 820, 490)
-          );
+          const wave2Spots = [
+            [140, 140], [820, 140], [140, 490], [820, 490]
+          ];
+          for (const [sx, sy] of wave2Spots) {
+            const safe = this._pickSafeSpawn(sx, sy, player);
+            const foe = new SA.Enemy('stalker', safe.x, safe.y);
+            foe.stunTimer = 0.35;
+            enemies.push(foe);
+          }
           this.waveLabel = 'WAVE 2 / 3';
           this.bannerBadge = 'AWAKENING WAVE';
           this.bannerText = 'Shade Stalkers incoming! Keep moving to carve shadow trails and cut them down.';
@@ -377,13 +402,19 @@
         this.objectiveText = `Defeat Shade Stalkers (${aliveCount} remaining)`;
         if (aliveCount === 0) {
           this.phase = 4;
-          enemies.push(
-            new SA.Enemy('stalker', 160, 130),
-            new SA.Enemy('stalker', 800, 130),
-            new SA.Enemy('stalker', 480, 110),
-            new SA.Enemy('striker', 160, 470),
-            new SA.Enemy('striker', 800, 470)
-          );
+          const wave3Specs = [
+            ['stalker', 160, 130],
+            ['stalker', 800, 130],
+            ['stalker', 480, 110],
+            ['striker', 160, 470],
+            ['striker', 800, 470]
+          ];
+          for (const [type, sx, sy] of wave3Specs) {
+            const safe = this._pickSafeSpawn(sx, sy, player);
+            const foe = new SA.Enemy(type, safe.x, safe.y);
+            foe.stunTimer = 0.45;
+            enemies.push(foe);
+          }
           this.waveLabel = 'FINAL WAVE';
           this.bannerBadge = 'FINAL AWAKENING';
           this.bannerText = 'Watch out for orange Void Strikers—dodge their dash lines and trap them in your shadow!';
