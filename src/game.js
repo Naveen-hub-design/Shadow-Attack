@@ -7,16 +7,23 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
+      const logicalW = 960;
+      const logicalH = 600;
+      this.dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      if (this.dpr > 1 && typeof canvas.getContext === 'function') {
+        canvas.width = logicalW * this.dpr;
+        canvas.height = logicalH * this.dpr;
+      }
       this.arena = {
-        width: canvas.width,
-        height: canvas.height,
+        width: logicalW,
+        height: logicalH,
         margin: 22
       };
 
       this.input = new SA.InputManager(canvas);
       this.effects = new SA.EffectsManager();
       this.shadow = new SA.ShadowSystem();
-      this.player = new SA.Player(canvas.width / 2, canvas.height / 2);
+      this.player = new SA.Player(logicalW / 2, logicalH / 2);
       this.level = new SA.LevelController();
       this.hud = new SA.HudManager();
       this.ui = new SA.UIManager(this);
@@ -37,15 +44,42 @@
 
       // Ambient menu particles
       this.ambientDust = Array.from({ length: 34 }, () => ({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
+        x: Math.random() * logicalW,
+        y: Math.random() * logicalH,
         r: 1 + Math.random() * 2.2,
         vx: (Math.random() - 0.5) * 18,
         vy: -8 - Math.random() * 18,
         alpha: 0.15 + Math.random() * 0.45
       }));
 
+      this.backdropCanvas = this._buildBackdropCache();
       this._loop = this._loop.bind(this);
+    }
+
+    _buildBackdropCache() {
+      if (typeof document.createElement !== 'function') return null;
+      const off = document.createElement('canvas');
+      if (!off || typeof off.getContext !== 'function') return null;
+      const w = this.arena.width;
+      const h = this.arena.height;
+      off.width = w * this.dpr;
+      off.height = h * this.dpr;
+      const octx = off.getContext('2d');
+      if (!octx) return null;
+
+      octx.save();
+      octx.scale(this.dpr, this.dpr);
+
+      const bgGrad = octx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.72);
+      bgGrad.addColorStop(0, '#0f162e');
+      bgGrad.addColorStop(0.6, '#080b18');
+      bgGrad.addColorStop(1, '#04050a');
+      octx.fillStyle = bgGrad;
+      octx.fillRect(0, 0, w, h);
+
+      this._renderArenaGrid(octx, w, h);
+      octx.restore();
+      return off;
     }
 
     start() {
@@ -351,14 +385,21 @@
       const h = this.arena.height;
 
       ctx.save();
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
 
-      // Background dark navy/midnight gradient
-      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.72);
-      bgGrad.addColorStop(0, '#0f162e');
-      bgGrad.addColorStop(0.6, '#080b18');
-      bgGrad.addColorStop(1, '#04050a');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
+      if (this.backdropCanvas) {
+        ctx.drawImage(this.backdropCanvas, 0, 0, w, h);
+      } else {
+        const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.72);
+        bgGrad.addColorStop(0, '#0f162e');
+        bgGrad.addColorStop(0.6, '#080b18');
+        bgGrad.addColorStop(1, '#04050a');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+        this._renderArenaGrid(ctx, w, h);
+      }
 
       // Apply camera shake during gameplay
       if (this.state === 'playing' || this.state === 'gameover' || this.state === 'win') {
@@ -366,7 +407,6 @@
         ctx.translate(shake.x, shake.y);
       }
 
-      this._renderArenaGrid(ctx, w, h);
       this._renderAmbientDust(ctx);
 
       if (this.state !== 'menu') {
@@ -444,6 +484,24 @@
       ctx.strokeStyle = 'rgba(157, 92, 255, 0.32)';
       ctx.lineWidth = 2;
       ctx.strokeRect(m, m, w - m * 2, h - m * 2);
+
+      // Corner arcane brackets
+      const bLen = 18;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 2.5;
+      const corners = [
+        [m, m, 1, 1],
+        [w - m, m, -1, 1],
+        [m, h - m, 1, -1],
+        [w - m, h - m, -1, -1]
+      ];
+      for (const [cx, cy, sx, sy] of corners) {
+        ctx.beginPath();
+        ctx.moveTo(cx + sx * bLen, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy + sy * bLen);
+        ctx.stroke();
+      }
 
       // Center arcane emblem on floor
       ctx.strokeStyle = 'rgba(99, 102, 241, 0.12)';
