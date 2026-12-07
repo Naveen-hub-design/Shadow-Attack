@@ -64,10 +64,15 @@
 
       // Combo
       if (this._cache.combo !== combo) {
+        const increased = combo > (this._cache.combo || 1);
         this._cache.combo = combo;
         if (combo > 1) {
           this.comboEl.textContent = `x${combo}`;
           this.comboEl.classList.remove('hidden');
+          if (increased) {
+            this.comboEl.classList.add('pop');
+            setTimeout(() => this.comboEl.classList.remove('pop'), 150);
+          }
         } else {
           this.comboEl.classList.add('hidden');
         }

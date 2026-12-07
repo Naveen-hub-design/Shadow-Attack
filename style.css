@@ -157,6 +157,7 @@ body {
 
 .hud-value {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.05rem;
   font-weight: 700;
   color: #fff;
@@ -191,6 +192,11 @@ body {
   background: linear-gradient(135deg, #9333ea, #06b6d4);
   color: #fff;
   box-shadow: 0 0 12px rgba(168, 85, 247, 0.55);
+  transition: transform 0.16s ease;
+}
+
+.combo-badge.pop {
+  transform: scale(1.22);
 }
 
 .hud-objective {
@@ -209,6 +215,7 @@ body {
 
 .timer-value {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: 0.04em;
