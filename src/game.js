@@ -409,7 +409,9 @@
 
       this._renderAmbientDust(ctx);
 
-      if (this.state !== 'menu') {
+      if (this.state === 'menu') {
+        this._renderMenuAura(ctx, w, h);
+      } else {
         // Environmental objects
         this.level.renderEnvironment(ctx, this.totalTime);
 
@@ -513,6 +515,32 @@
       ctx.arc(w / 2, h / 2, 62, 0, Math.PI * 2);
       ctx.stroke();
 
+      ctx.restore();
+    }
+
+    _renderMenuAura(ctx, w, h) {
+      ctx.save();
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      for (let i = 0; i < 2; i++) {
+        const phase = this.totalTime * 0.8 + i * Math.PI;
+        ctx.strokeStyle = i === 0 ? 'rgba(168, 85, 247, 0.22)' : 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = i === 0 ? '#a855f7' : '#38bdf8';
+        ctx.beginPath();
+        for (let t = 0; t <= 36; t++) {
+          const a = (t / 36) * Math.PI * 2;
+          const rx = 255 + Math.sin(a * 3 + phase) * 28;
+          const ry = 175 + Math.cos(a * 2 - phase) * 22;
+          const px = cx + Math.cos(a) * rx;
+          const py = cy + Math.sin(a) * ry;
+          if (t === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
