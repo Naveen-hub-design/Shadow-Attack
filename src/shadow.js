@@ -287,6 +287,22 @@
       };
     }
 
+    _traceSmoothPath(ctx, pts) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      if (pts.length === 2) {
+        ctx.lineTo(pts[1].x, pts[1].y);
+        return;
+      }
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+        const my = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+    }
+
     render(ctx, time) {
       ctx.save();
 
@@ -313,11 +329,7 @@
           ctx.lineWidth = 14 * alpha + 2;
           ctx.shadowBlur = 22;
           ctx.shadowColor = img.isEclipse ? '#38bdf8' : '#a855f7';
-          ctx.beginPath();
-          ctx.moveTo(img.points[0].x, img.points[0].y);
-          for (let i = 1; i < img.points.length; i++) {
-            ctx.lineTo(img.points[i].x, img.points[i].y);
-          }
+          this._traceSmoothPath(ctx, img.points);
           ctx.stroke();
         }
       }
@@ -348,11 +360,7 @@
         ctx.lineWidth = 22;
         ctx.shadowBlur = 18;
         ctx.shadowColor = '#8b5cf6';
-        ctx.beginPath();
-        ctx.moveTo(this.nodes[0].x, this.nodes[0].y);
-        for (let i = 1; i < this.nodes.length; i++) {
-          ctx.lineTo(this.nodes[i].x, this.nodes[i].y);
-        }
+        this._traceSmoothPath(ctx, this.nodes);
         ctx.stroke();
 
         // Inner dark core ribbon
@@ -368,14 +376,16 @@
         ctx.shadowColor = this.eclipseLoop ? '#38bdf8' : '#c084fc';
         ctx.stroke();
 
-        // Node rune beads
-        for (let i = 0; i < this.nodes.length; i += 2) {
+        // Node rune beads tapered by age and trail index
+        const count = this.nodes.length;
+        for (let i = 0; i < count; i += 2) {
           const n = this.nodes[i];
-          const lifeRatio = Math.max(0.2, n.life / n.maxLife);
+          const ageRatio = Math.max(0.2, n.life / n.maxLife);
+          const posRatio = 0.45 + 0.55 * (i / Math.max(1, count - 1));
           ctx.fillStyle = n.boosted ? '#38bdf8' : '#e9d5ff';
-          ctx.globalAlpha = lifeRatio * 0.85;
+          ctx.globalAlpha = ageRatio * 0.85;
           ctx.beginPath();
-          ctx.arc(n.x, n.y, n.boosted ? 3.2 : 2.1, 0, Math.PI * 2);
+          ctx.arc(n.x, n.y, (n.boosted ? 3.4 : 2.3) * posRatio, 0, Math.PI * 2);
           ctx.fill();
         }
       }
