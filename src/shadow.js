@@ -1,0 +1,388 @@
+(function (SA) {
+  'use strict';
+
+  const C = SA.Collision;
+
+  class ShadowSystem {
+    constructor() {
+      this.nodes = [];
+      this.afterimages = [];
+      this.nodeSpacing = 15;
+      this.maxNodes = 44;
+      this.nodeLifetime = 3.2;
+      this.hitRadius = 34;
+      this.baseDamage = 35;
+
+      this.eclipseLoop = null;
+      this.cooldown = 0;
+      this.lastAnchor = null;
+
+      // Resource properties (configured per level)
+      this.resourceLimited = false;
+      this.maxEnergy = 100;
+      this.energy = 100;
+      this.costPerNode = 2.5;
+      this.regenPerSec = 4.5;
+      this.lowEnergyWarningTimer = 0;
+    }
+
+    configure(levelConfig) {
+      this.reset();
+      this.resourceLimited = Boolean(levelConfig.resourceLimited);
+      this.maxEnergy = levelConfig.maxEnergy || 100;
+      this.energy = this.maxEnergy;
+      this.costPerNode = levelConfig.costPerNode ?? 2.4;
+      this.regenPerSec = levelConfig.regenPerSec ?? 4.5;
+    }
+
+    reset() {
+      this.nodes.length = 0;
+      this.afterimages.length = 0;
+      this.eclipseLoop = null;
+      this.cooldown = 0;
+      this.lastAnchor = null;
+      this.energy = this.maxEnergy;
+      this.lowEnergyWarningTimer = 0;
+    }
+
+    addEnergy(amount) {
+      if (!this.resourceLimited) return;
+      this.energy = C.clamp(this.energy + amount, 0, this.maxEnergy);
+    }
+
+    update(dt, player) {
+      if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
+      if (this.lowEnergyWarningTimer > 0) {
+        this.lowEnergyWarningTimer = Math.max(0, this.lowEnergyWarningTimer - dt);
+      }
+
+      if (this.resourceLimited) {
+        this.energy = Math.min(this.maxEnergy, this.energy + this.regenPerSec * dt);
+      }
+
+      // Age existing nodes
+      for (let i = this.nodes.length - 1; i >= 0; i--) {
+        this.nodes[i].life -= dt;
+        if (this.nodes[i].life <= 0) {
+          this.nodes.splice(i, 1);
+        }
+      }
+
+      // Fade detonation afterimages
+      for (let i = this.afterimages.length - 1; i >= 0; i--) {
+        this.afterimages[i].life -= dt;
+        if (this.afterimages[i].life <= 0) {
+          this.afterimages.splice(i, 1);
+        }
+      }
+
+      // Spawn new shadow nodes based on player movement
+      if (!this.lastAnchor) {
+        this.lastAnchor = { x: player.x, y: player.y };
+      }
+
+      const distMoved = C.dist(this.lastAnchor.x, this.lastAnchor.y, player.x, player.y);
+      if (distMoved >= this.nodeSpacing) {
+        const steps = Math.min(4, Math.floor(distMoved / this.nodeSpacing));
+        const dx = (player.x - this.lastAnchor.x) / distMoved;
+        const dy = (player.y - this.lastAnchor.y) / distMoved;
+
+        for (let s = 1; s <= steps; s++) {
+          const nx = this.lastAnchor.x + dx * this.nodeSpacing * s;
+          const ny = this.lastAnchor.y + dy * this.nodeSpacing * s;
+
+          if (this.resourceLimited) {
+            const cost = player.isDashing ? this.costPerNode * 0.65 : this.costPerNode;
+            if (this.energy < cost) {
+              this.lowEnergyWarningTimer = 0.45;
+              break;
+            }
+            this.energy -= cost;
+          }
+
+          this.nodes.push({
+            x: nx,
+            y: ny,
+            life: this.nodeLifetime,
+            maxLife: this.nodeLifetime,
+            boosted: player.isDashing
+          });
+          if (this.nodes.length > this.maxNodes) {
+            this.nodes.shift();
+          }
+          this.lastAnchor.x = nx;
+          this.lastAnchor.y = ny;
+        }
+      }
+
+      this._detectEclipseLoop();
+    }
+
+    _detectEclipseLoop() {
+      this.eclipseLoop = null;
+      const n = this.nodes.length;
+      if (n < 7) return;
+
+      // 1. Check self-intersection between newest segment and older segments
+      const latestA = this.nodes[n - 2];
+      const latestB = this.nodes[n - 1];
+      for (let i = n - 6; i >= 1; i--) {
+        const a = this.nodes[i - 1];
+        const b = this.nodes[i];
+        if (C.segmentsIntersect(a, b, latestA, latestB)) {
+          this.eclipseLoop = this.nodes.slice(i, n).map((pt) => ({ x: pt.x, y: pt.y }));
+          return;
+        }
+      }
+
+      // 2. Also detect near-closed loops (head comes within 26px of an earlier node)
+      for (let i = n - 7; i >= 0; i--) {
+        if (C.distSq(latestB.x, latestB.y, this.nodes[i].x, this.nodes[i].y) <= 26 * 26) {
+          this.eclipseLoop = this.nodes.slice(i, n).map((pt) => ({ x: pt.x, y: pt.y }));
+          return;
+        }
+      }
+    }
+
+    evaluateTargets(enemies, switches) {
+      const markedEnemies = new Set();
+      const eclipsedEnemies = new Set();
+      const markedSwitches = new Set();
+
+      if (this.nodes.length < 2) {
+        return { markedEnemies, eclipsedEnemies, markedSwitches };
+      }
+
+      for (const enemy of enemies) {
+        if (!enemy.alive) continue;
+        enemy.marked = false;
+        enemy.eclipsed = false;
+
+        if (this.eclipseLoop && C.pointInPolygon(enemy.x, enemy.y, this.eclipseLoop)) {
+          enemy.marked = true;
+          enemy.eclipsed = true;
+          markedEnemies.add(enemy);
+          eclipsedEnemies.add(enemy);
+          continue;
+        }
+
+        const reach = this.hitRadius + enemy.radius;
+        const reachSq = reach * reach;
+        for (let i = 1; i < this.nodes.length; i++) {
+          const a = this.nodes[i - 1];
+          const b = this.nodes[i];
+          if (C.distToSegmentSq(enemy.x, enemy.y, a.x, a.y, b.x, b.y) <= reachSq) {
+            enemy.marked = true;
+            markedEnemies.add(enemy);
+            break;
+          }
+        }
+      }
+
+      for (const sw of switches) {
+        sw.targeted = false;
+        if (this.eclipseLoop && C.pointInPolygon(sw.x, sw.y, this.eclipseLoop)) {
+          sw.targeted = true;
+          markedSwitches.add(sw);
+          continue;
+        }
+        const reach = this.hitRadius + sw.radius;
+        const reachSq = reach * reach;
+        for (let i = 1; i < this.nodes.length; i++) {
+          const a = this.nodes[i - 1];
+          const b = this.nodes[i];
+          if (C.distToSegmentSq(sw.x, sw.y, a.x, a.y, b.x, b.y) <= reachSq) {
+            sw.targeted = true;
+            markedSwitches.add(sw);
+            break;
+          }
+        }
+      }
+
+      return { markedEnemies, eclipsedEnemies, markedSwitches };
+    }
+
+    triggerAttack(player, enemies, switches, effects, onEnemyHit, onSwitchHit) {
+      if (this.cooldown > 0) return { fired: false, reason: 'cooldown' };
+
+      if (this.nodes.length < 2) {
+        SA.audio.playNoShadow();
+        effects.spawnText(player.x, player.y - 28, 'Move to weave shadow!', '#94a3b8', 0.9);
+        return { fired: false, reason: 'no_trail' };
+      }
+
+      this.cooldown = 0.18;
+      const { markedEnemies, eclipsedEnemies, markedSwitches } = this.evaluateTargets(enemies, switches);
+      const isEclipse = Boolean(this.eclipseLoop && eclipsedEnemies.size > 0);
+      const nodeCount = this.nodes.length;
+
+      // Save visual afterimage of the attacking shadow ribbon
+      this.afterimages.push({
+        points: this.nodes.map((p) => ({ x: p.x, y: p.y })),
+        eclipseLoop: this.eclipseLoop ? this.eclipseLoop.map((p) => ({ x: p.x, y: p.y })) : null,
+        life: 0.28,
+        maxLife: 0.28,
+        isEclipse
+      });
+
+      // Spawn shadow spike slashes & particles along the trail
+      for (let i = 1; i < this.nodes.length; i += 2) {
+        const prev = this.nodes[i - 1];
+        const curr = this.nodes[i];
+        const angle = Math.atan2(curr.y - prev.y, curr.x - prev.x);
+        effects.spawnSlash(curr.x, curr.y, angle + (i % 4 === 1 ? 0.6 : -0.6), isEclipse ? 58 : 42, isEclipse ? '#38bdf8' : '#c084fc');
+        effects.spawnBurst(curr.x, curr.y, isEclipse ? '#38bdf8' : '#a855f7', 3, 40, 140, 2.5);
+      }
+
+      if (this.eclipseLoop) {
+        const center = C.polygonAreaCentroid(this.eclipseLoop);
+        effects.spawnRing(center.x, center.y, 110, '#38bdf8', 5, 0.36);
+        if (eclipsedEnemies.size > 0) {
+          effects.spawnText(center.x, center.y - 24, 'ECLIPSE STRIKE!', '#38bdf8', 1.2);
+        }
+      }
+
+      SA.audio.playShadowAttack(nodeCount, isEclipse);
+      effects.addShake(isEclipse ? 9 : 4.5, isEclipse ? 0.22 : 0.12);
+
+      // Apply damage to marked enemies
+      let hitCount = 0;
+      let eclipseHits = 0;
+      const trailBonus = Math.min(18, Math.floor(nodeCount * 0.45));
+
+      for (const enemy of markedEnemies) {
+        const eclipsed = eclipsedEnemies.has(enemy);
+        const rawDmg = (this.baseDamage + trailBonus) * (eclipsed ? 2 : 1);
+        const dealt = onEnemyHit(enemy, rawDmg, eclipsed, this.nodes[this.nodes.length - 1]);
+        if (dealt > 0) hitCount++;
+        if (eclipsed) eclipseHits++;
+      }
+
+      // Activate marked switches
+      for (const sw of markedSwitches) {
+        onSwitchHit(sw);
+      }
+
+      // Precision hit energy refund in resource-limited levels
+      if (this.resourceLimited && hitCount > 0) {
+        const refund = Math.min(35, hitCount * 10 + eclipseHits * 8);
+        this.addEnergy(refund);
+        effects.spawnText(player.x, player.y - 34, `+${refund} ENERGY`, '#38bdf8', 0.95);
+      }
+
+      if (hitCount > 0 || markedSwitches.size > 0) {
+        effects.addHitStop(isEclipse ? 0.045 : 0.024);
+      }
+
+      // Consume the trail on strike
+      this.nodes.length = 0;
+      this.eclipseLoop = null;
+      this.lastAnchor = { x: player.x, y: player.y };
+
+      return {
+        fired: true,
+        hitCount,
+        eclipseHits,
+        switchCount: markedSwitches.size
+      };
+    }
+
+    render(ctx, time) {
+      ctx.save();
+
+      // Render attacking afterimages
+      for (const img of this.afterimages) {
+        const alpha = Math.max(0, img.life / img.maxLife);
+        if (img.eclipseLoop && img.eclipseLoop.length >= 3) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${0.26 * alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(img.eclipseLoop[0].x, img.eclipseLoop[0].y);
+          for (let i = 1; i < img.eclipseLoop.length; i++) {
+            ctx.lineTo(img.eclipseLoop[i].x, img.eclipseLoop[i].y);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (img.points.length >= 2) {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = img.isEclipse
+            ? `rgba(56, 189, 248, ${alpha})`
+            : `rgba(216, 180, 254, ${alpha})`;
+          ctx.lineWidth = 14 * alpha + 2;
+          ctx.shadowBlur = 22;
+          ctx.shadowColor = img.isEclipse ? '#38bdf8' : '#a855f7';
+          ctx.beginPath();
+          ctx.moveTo(img.points[0].x, img.points[0].y);
+          for (let i = 1; i < img.points.length; i++) {
+            ctx.lineTo(img.points[i].x, img.points[i].y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // Render live Eclipse Loop zone
+      if (this.eclipseLoop && this.eclipseLoop.length >= 3) {
+        const pulse = 0.14 + Math.sin(time * 8) * 0.04;
+        ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(this.eclipseLoop[0].x, this.eclipseLoop[0].y);
+        for (let i = 1; i < this.eclipseLoop.length; i++) {
+          ctx.lineTo(this.eclipseLoop[i].x, this.eclipseLoop[i].y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Render active movement shadow trail
+      if (this.nodes.length >= 2) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer shadow aura
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.42)';
+        ctx.lineWidth = 22;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = '#8b5cf6';
+        ctx.beginPath();
+        ctx.moveTo(this.nodes[0].x, this.nodes[0].y);
+        for (let i = 1; i < this.nodes.length; i++) {
+          ctx.lineTo(this.nodes[i].x, this.nodes[i].y);
+        }
+        ctx.stroke();
+
+        // Inner dark core ribbon
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#140c29';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        // Glowing core filament
+        ctx.strokeStyle = this.eclipseLoop ? '#38bdf8' : '#c084fc';
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.eclipseLoop ? '#38bdf8' : '#c084fc';
+        ctx.stroke();
+
+        // Node rune beads
+        for (let i = 0; i < this.nodes.length; i += 2) {
+          const n = this.nodes[i];
+          const lifeRatio = Math.max(0.2, n.life / n.maxLife);
+          ctx.fillStyle = n.boosted ? '#38bdf8' : '#e9d5ff';
+          ctx.globalAlpha = lifeRatio * 0.85;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.boosted ? 3.2 : 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  SA.ShadowSystem = ShadowSystem;
+})(window.SA = window.SA || {});
