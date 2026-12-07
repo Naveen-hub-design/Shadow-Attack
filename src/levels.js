@@ -37,12 +37,14 @@
 
       this.totalWaveEnemies = 0;
       this.completed = false;
+      this.tutorialDashNotified = false;
     }
 
     load(levelId, player, shadow, enemies, projectiles, effects) {
       this.levelId = levelId;
       this.phase = 0;
       this.completed = false;
+      this.tutorialDashNotified = false;
       enemies.length = 0;
       projectiles.length = 0;
       this.switches.length = 0;
@@ -351,6 +353,11 @@
           effects.spawnRing(640, 220, 48, '#38bdf8', 3, 0.35);
         }
       } else if (this.phase === 2) {
+        if (player.dashCount > 0 && !this.tutorialDashNotified) {
+          this.tutorialDashNotified = true;
+          effects.spawnText(player.x, player.y - 32, 'SHADOW DASH!', '#38bdf8', 1.05);
+          effects.spawnRing(player.x, player.y, 48, '#38bdf8', 2.5, 0.3);
+        }
         this.objectiveText = `Defeat Training Shades (${aliveCount} remaining)`;
         if (aliveCount === 0) {
           this.phase = 3;
@@ -418,6 +425,23 @@
 
     renderEnvironment(ctx, time) {
       ctx.save();
+
+      // Level 1 Tutorial arena waypoint ring during Phase 0
+      if (this.levelId === 1 && this.phase === 0) {
+        const pulseR = 46 + Math.sin(time * 4) * 6;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(480, 340, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.75)';
+        ctx.font = '700 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MOVE WITH WASD / ARROWS', 480, 275);
+        ctx.restore();
+      }
 
       // Floor conduit lines from switches to barriers / sentinel zone
       for (const sw of this.switches) {
