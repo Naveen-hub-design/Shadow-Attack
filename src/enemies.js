@@ -252,15 +252,22 @@
       ctx.save();
       ctx.translate(this.x, this.y);
 
-      // Striker telegraph line
+      // Striker telegraph line & aim reticle
       if (this.type === 'striker' && this.aiState === 'telegraph') {
         ctx.save();
-        ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
-        ctx.lineWidth = 2;
+        const tx = this.lungeDir.x * 165;
+        const ty = this.lungeDir.y * 165;
+        const pulse = 0.55 + Math.sin(time * 24) * 0.25;
+        ctx.strokeStyle = `rgba(251, 146, 60, ${pulse})`;
+        ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 6]);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(this.lungeDir.x * 165, this.lungeDir.y * 165);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(tx, ty, 7, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -296,7 +303,25 @@
         ctx.beginPath();
         ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
         ctx.stroke();
+        if (this.invulnerable) {
+          ctx.rotate(time * 3.4);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 10]);
+          ctx.beginPath();
+          ctx.arc(0, 0, this.radius + 13, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
+
+        if (this.shielded && this.stunTimer <= 0) {
+          ctx.save();
+          ctx.fillStyle = '#a5b4fc';
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('ARMOR', 0, -this.radius - 13);
+          ctx.restore();
+        }
       }
 
       // Main body silhouette
