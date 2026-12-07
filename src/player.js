@@ -25,6 +25,8 @@
 
       this.distanceMoved = 0;
       this.dashCount = 0;
+      this.dashGhosts = [];
+      this.ghostTimer = 0;
     }
 
     reset(x, y) {
@@ -39,11 +41,18 @@
       this.dashCooldown = 0;
       this.distanceMoved = 0;
       this.dashCount = 0;
+      this.dashGhosts.length = 0;
+      this.ghostTimer = 0;
     }
 
     update(dt, input, arena, barriers, effects) {
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+
+      for (let i = this.dashGhosts.length - 1; i >= 0; i--) {
+        this.dashGhosts[i].life -= dt;
+        if (this.dashGhosts[i].life <= 0) this.dashGhosts.splice(i, 1);
+      }
 
       const move = input.getMoveVector();
       const wantsDash = input.consumeDash();
@@ -64,6 +73,17 @@
 
       if (this.isDashing) {
         this.dashTimer -= dt;
+        this.ghostTimer -= dt;
+        if (this.ghostTimer <= 0) {
+          this.ghostTimer = 0.032;
+          this.dashGhosts.push({
+            x: this.x,
+            y: this.y,
+            facing: this.facing,
+            life: 0.22,
+            maxLife: 0.22
+          });
+        }
         this.vx = this.dashDir.x * this.dashSpeed;
         this.vy = this.dashDir.y * this.dashSpeed;
         if (this.dashTimer <= 0) {
@@ -119,6 +139,23 @@
     }
 
     render(ctx, time) {
+      // Dash ghost afterimages
+      for (const g of this.dashGhosts) {
+        const alpha = Math.max(0, g.life / g.maxLife) * 0.45;
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.rotate(g.facing);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(15, 0);
+        ctx.lineTo(-10, -12);
+        ctx.lineTo(-10, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(this.x, this.y);
 
@@ -148,6 +185,17 @@
       }
 
       ctx.rotate(this.facing);
+
+      // Dynamic trailing shadow scarf
+      const speedRatio = Math.min(1, Math.hypot(this.vx, this.vy) / this.speed);
+      const sway = Math.sin(time * 12) * (2 + speedRatio * 4.5);
+      ctx.strokeStyle = this.isDashing ? 'rgba(56, 189, 248, 0.85)' : 'rgba(168, 85, 247, 0.78)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(-17, sway * 0.6, -24 - speedRatio * 6, sway);
+      ctx.stroke();
 
       // Cloak / silhouette body
       ctx.shadowBlur = 14;
