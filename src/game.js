@@ -99,6 +99,7 @@
       this.effects.clear();
 
       this.level.load(levelId, this.player, this.shadow, this.enemies, this.projectiles, this.effects);
+      this.input.endFrame();
       this.state = 'playing';
       this.ui.hideAllScreens();
       this.hud.show();
@@ -177,7 +178,7 @@
       }
 
       if (this.input.consumeRestart()) {
-        if (this.state === 'playing' || this.state === 'paused' || this.state === 'gameover') {
+        if (this.state === 'playing' || this.state === 'paused' || this.state === 'gameover' || this.state === 'win') {
           this.ui.transitionTo(() => this.restartLevel());
         }
       }
@@ -361,6 +362,8 @@
       this.ui.showWinScreen({
         levelId: this.currentLevelId,
         score: finalScore,
+        timeBonus,
+        hpBonus,
         elapsedTime: this.elapsedTime,
         maxCombo: this.maxCombo,
         eclipseHits: this.eclipseHits,

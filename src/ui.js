@@ -279,13 +279,14 @@
       }
     }
 
-    showWinScreen({ levelId, score, elapsedTime, maxCombo, eclipseHits, isNewBest }) {
+    showWinScreen({ levelId, score, timeBonus = 0, hpBonus = 0, elapsedTime, maxCombo, eclipseHits, isNewBest }) {
       const meta = SA.LEVEL_METADATA.find((m) => m.id === levelId);
       document.getElementById('win-title').textContent = meta ? meta.name.toUpperCase() : 'VICTORY';
+      const baseMsg = levelId === 1
+        ? 'You mastered the Shadow Trail.'
+        : 'You conquered the Shadow Sentinel!';
       document.getElementById('win-subtitle').textContent =
-        levelId === 1
-          ? 'You mastered the Shadow Trail. Proceed to Level 2 for tactical switch & energy control!'
-          : 'You conquered the Shadow Sentinel and mastered Shadow Control!';
+        `${baseMsg} (Time Bonus +${timeBonus}, Health Bonus +${hpBonus})`;
 
       document.getElementById('win-score').textContent = score.toLocaleString();
       document.getElementById('win-time').textContent = this.game.hud.formatTime(elapsedTime);
