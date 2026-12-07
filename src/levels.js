@@ -476,20 +476,34 @@
 
       // Floor conduit lines from switches to barriers / sentinel zone
       for (const sw of this.switches) {
+        let tx = 480;
+        let ty = 150;
+        if (sw.mode === 'barrier') {
+          const b = this.barriers.find((item) => item.id === sw.targetBarrierId);
+          if (b) {
+            tx = b.x + b.w / 2;
+            ty = b.y + b.h / 2;
+          }
+        }
         ctx.save();
-        ctx.strokeStyle = sw.active ? 'rgba(56, 189, 248, 0.45)' : 'rgba(168, 85, 247, 0.28)';
+        ctx.strokeStyle = sw.active ? 'rgba(56, 189, 248, 0.48)' : 'rgba(168, 85, 247, 0.3)';
         ctx.lineWidth = 3;
         ctx.setLineDash([8, 8]);
         ctx.lineDashOffset = -time * 28;
         ctx.beginPath();
         ctx.moveTo(sw.x, sw.y);
-        if (sw.mode === 'barrier') {
-          const b = this.barriers.find((item) => item.id === sw.targetBarrierId);
-          if (b) ctx.lineTo(b.x + b.w / 2, b.y + b.h / 2);
-        } else {
-          ctx.lineTo(480, 150);
-        }
+        ctx.lineTo(tx, ty);
         ctx.stroke();
+
+        // Traveling energy orb along conduit
+        const flowT = (time * 0.75) % 1;
+        const ox = sw.x + (tx - sw.x) * flowT;
+        const oy = sw.y + (ty - sw.y) * flowT;
+        ctx.setLineDash([]);
+        ctx.fillStyle = sw.active ? '#38bdf8' : (sw.mode === 'sentinel_lock' ? '#fbbf24' : '#c084fc');
+        ctx.beginPath();
+        ctx.arc(ox, oy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
 
@@ -590,12 +604,25 @@
         ctx.font = '700 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(sw.active ? 'ACTIVE' : sw.label, 0, sw.radius + 15);
+        if (!sw.active && sw.mode === 'sentinel_lock') {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.fillText('SHADOW STRIKE', 0, -sw.radius - 11);
+        }
         ctx.restore();
       }
 
-      // Void Barriers
+      // Void Barriers (and floor socket outline when lowered)
       for (const b of this.barriers) {
-        if (!b.active) continue;
+        if (!b.active) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(99, 102, 241, 0.18)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 6]);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.restore();
+          continue;
+        }
         ctx.save();
         ctx.fillStyle = 'rgba(99, 102, 241, 0.24)';
         ctx.strokeStyle = '#818cf8';
