@@ -169,16 +169,26 @@
         ctx.restore();
       }
 
-      // Particles
+      // Particles with bright inner core
       for (const p of this.particles) {
         const alpha = Math.max(0, p.life / p.maxLife);
+        const radius = p.size * alpha + 0.5;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
         ctx.shadowBlur = 10;
         ctx.shadowColor = p.color;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * alpha + 0.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
         ctx.fill();
+
+        if (radius > 1.5) {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = alpha * 0.7;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Floating text

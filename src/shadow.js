@@ -14,6 +14,7 @@
       this.baseDamage = 35;
 
       this.eclipseLoop = null;
+      this._wasEclipseActive = false;
       this.targetLinks = [];
       this.cooldown = 0;
       this.lastAnchor = null;
@@ -40,6 +41,7 @@
       this.nodes.length = 0;
       this.afterimages.length = 0;
       this.eclipseLoop = null;
+      this._wasEclipseActive = false;
       this.targetLinks = [];
       this.cooldown = 0;
       this.lastAnchor = null;
@@ -118,6 +120,11 @@
       }
 
       this._detectEclipseLoop();
+      const isEclipseNow = Boolean(this.eclipseLoop);
+      if (isEclipseNow && !this._wasEclipseActive) {
+        SA.audio.playEclipseReady();
+      }
+      this._wasEclipseActive = isEclipseNow;
     }
 
     _detectEclipseLoop() {

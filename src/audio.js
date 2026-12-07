@@ -101,6 +101,12 @@
       this._tone(150, 110, 0.1, 'triangle', 0.07);
     }
 
+    playEclipseReady() {
+      this.init();
+      this._tone(587.33, 880, 0.16, 'sine', 0.08);
+      this._tone(880, 1174.66, 0.14, 'triangle', 0.05, 0.04);
+    }
+
     playWin() {
       this.init();
       this._tone(392, 392, 0.14, 'triangle', 0.12, 0);
