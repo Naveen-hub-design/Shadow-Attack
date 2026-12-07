@@ -645,9 +645,24 @@
         ctx.restore();
       }
 
-      // Shadow Energy Crystals
+      // Shadow Energy Crystals (with respawn socket timer)
       for (const pk of this.pickups) {
-        if (!pk.active) continue;
+        if (!pk.active) {
+          const progress = 1 - Math.max(0, pk.respawnTimer) / pk.respawnDuration;
+          ctx.save();
+          ctx.translate(pk.x, pk.y);
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.2)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, pk.radius + 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+          ctx.beginPath();
+          ctx.arc(0, 0, pk.radius + 2, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
         ctx.save();
         const bob = Math.sin(time * 4 + pk.x) * 3;
         ctx.translate(pk.x, pk.y + bob);

@@ -104,6 +104,7 @@
           this.energyTextEl.textContent = '∞ AWAKENED';
           this.energyFillEl.style.width = '100%';
           this.energyFillEl.classList.remove('low');
+          this.energyTextEl.classList.remove('txt-danger');
         }
       } else {
         this._cache.energyMode = 'lim';
@@ -111,13 +112,13 @@
         const pct = Math.max(0, Math.min(100, (shadow.energy / shadow.maxEnergy) * 100));
         if (this._cache.energyVal !== rounded) {
           this._cache.energyVal = rounded;
-          this.energyTextEl.textContent = `${rounded} / ${shadow.maxEnergy}`;
+          const isLow = pct <= 25;
+          this.energyTextEl.textContent = isLow
+            ? `${rounded} / ${shadow.maxEnergy} • LOW`
+            : `${rounded} / ${shadow.maxEnergy}`;
           this.energyFillEl.style.width = `${pct.toFixed(1)}%`;
-          if (pct <= 25) {
-            this.energyFillEl.classList.add('low');
-          } else {
-            this.energyFillEl.classList.remove('low');
-          }
+          this.energyFillEl.classList.toggle('low', isLow);
+          this.energyTextEl.classList.toggle('txt-danger', isLow);
         }
       }
 
