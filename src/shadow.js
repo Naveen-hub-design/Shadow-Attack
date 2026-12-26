@@ -443,6 +443,12 @@
           ctx.beginPath();
           ctx.arc(n.x, n.y, (n.boosted ? 3.4 : 2.3) * posRatio, 0, Math.PI * 2);
           ctx.fill();
+          if (n.boosted) {
+            ctx.globalAlpha = ageRatio * 0.32;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 7 * posRatio, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
         // Target tether preview lines from shadow trail to marked enemies/switches
