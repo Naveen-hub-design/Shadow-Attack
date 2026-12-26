@@ -462,6 +462,9 @@
             b.y += ny * push;
           }
         }
+        const pad = this.arena.margin + a.radius;
+        a.x = C.clamp(a.x, pad, this.arena.width - pad);
+        a.y = C.clamp(a.y, pad, this.arena.height - pad);
       }
     }
 
