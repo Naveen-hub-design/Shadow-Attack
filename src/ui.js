@@ -113,6 +113,17 @@
       return Boolean(entry && entry.completed);
     }
 
+    getTotalBestScore() {
+      let total = 0;
+      for (let id = 1; id <= TOTAL_LEVELS; id++) {
+        const entry = this.progress.levels[id];
+        if (entry && typeof entry.bestScore === 'number') {
+          total += entry.bestScore;
+        }
+      }
+      return total;
+    }
+
     recordLevelWin(levelId, score, elapsedTime) {
       const entry = this.progress.levels[levelId] || {
         unlocked: true,
