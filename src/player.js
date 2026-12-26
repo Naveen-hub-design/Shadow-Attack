@@ -145,6 +145,9 @@
 
       SA.audio.playPlayerHurt();
       effects.addShake(10, 0.25);
+      if (typeof effects.addFlash === 'function') {
+        effects.addFlash('#f43f5e', 0.22);
+      }
       effects.spawnBurst(this.x, this.y, '#f43f5e', 18, 80, 260, 4);
       effects.spawnText(this.x, this.y - 26, `-${amount} HP`, '#f43f5e', 1.1);
       return true;
