@@ -368,6 +368,10 @@
       if (!this.alive) return;
       ctx.save();
       ctx.translate(this.x, this.y);
+      if (this.hitFlash > 0) {
+        const s = 1 + (this.hitFlash / 0.16) * 0.14;
+        ctx.scale(s, s);
+      }
 
       // Striker / Shadow Lord telegraph line & aim reticle
       if ((this.type === 'striker' || this.type === 'shadow_lord') && this.aiState === 'telegraph') {
