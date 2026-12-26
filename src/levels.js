@@ -61,6 +61,7 @@
       this.completed = false;
       this.tutorialDashNotified = false;
       this.levelTime = 0;
+      this.crystalsCollected = 0;
     }
 
     load(levelId, player, shadow, enemies, projectiles, effects) {
@@ -69,6 +70,7 @@
       this.completed = false;
       this.tutorialDashNotified = false;
       this.levelTime = 0;
+      this.crystalsCollected = 0;
       enemies.length = 0;
       projectiles.length = 0;
       this.switches.length = 0;
@@ -815,6 +817,7 @@
         if (C.circleIntersectsCircle(player.x, player.y, player.radius + 4, pk.x, pk.y, pk.radius)) {
           pk.active = false;
           pk.respawnTimer = pk.respawnDuration;
+          this.crystalsCollected++;
           shadow.addEnergy(pk.amount);
           SA.audio.playPickup();
           effects.spawnBurst(pk.x, pk.y, '#c084fc', 12, 50, 170, 3);
