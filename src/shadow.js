@@ -26,6 +26,8 @@
       this.costPerNode = 2.5;
       this.regenPerSec = 4.5;
       this.lowEnergyWarningTimer = 0;
+      this.attacksFired = 0;
+      this.attacksLanded = 0;
     }
 
     configure(levelConfig) {
@@ -47,6 +49,8 @@
       this.lastAnchor = null;
       this.energy = this.maxEnergy;
       this.lowEnergyWarningTimer = 0;
+      this.attacksFired = 0;
+      this.attacksLanded = 0;
     }
 
     hasReadyTrail() {
@@ -246,6 +250,7 @@
       }
 
       this.cooldown = 0.18;
+      this.attacksFired++;
       const { markedEnemies, eclipsedEnemies, markedSwitches } = this.evaluateTargets(enemies, switches);
       const isEclipse = Boolean(this.eclipseLoop && eclipsedEnemies.size > 0);
       const nodeCount = this.nodes.length;
@@ -308,6 +313,7 @@
       }
 
       if (hitCount > 0 || markedSwitches.size > 0) {
+        this.attacksLanded++;
         effects.addHitStop(isEclipse ? 0.045 : 0.024);
       }
 
