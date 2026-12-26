@@ -1169,6 +1169,10 @@
           ctx.lineWidth = 1.5;
           ctx.fillRect(trap.x, trap.y, trap.w, trap.h);
           ctx.strokeRect(trap.x, trap.y, trap.w, trap.h);
+          const warnStart = Math.max(0.01, trap.cycle - trap.activeDuration - trap.warnDuration);
+          const charge = C.clamp(trap.timer / warnStart, 0, 1);
+          ctx.fillStyle = 'rgba(192, 132, 252, 0.35)';
+          ctx.fillRect(trap.x + 6, trap.y + trap.h - 9, (trap.w - 12) * charge, 3);
         } else if (trap.state === 'warn') {
           const flash = 0.4 + Math.abs(Math.sin(time * 16)) * 0.4;
           ctx.fillStyle = `rgba(245, 158, 11, ${flash * 0.25})`;
