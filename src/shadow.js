@@ -386,6 +386,13 @@
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        const center = C.polygonAreaCentroid(this.eclipseLoop);
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 10 + Math.sin(time * 10) * 3, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
 
       // Render active movement shadow trail
