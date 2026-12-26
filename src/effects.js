@@ -40,7 +40,11 @@
     }
 
     spawnBurst(x, y, color = '#c084fc', count = 14, speedMin = 60, speedMax = 240, size = 3.5) {
+      const maxParticles = (SA.CONFIG && SA.CONFIG.MAX_PARTICLES) || 220;
       for (let i = 0; i < count; i++) {
+        if (this.particles.length >= maxParticles) {
+          this.particles.shift();
+        }
         const angle = Math.random() * Math.PI * 2;
         const speed = speedMin + Math.random() * (speedMax - speedMin);
         this.particles.push({
