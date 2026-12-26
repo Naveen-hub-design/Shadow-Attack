@@ -676,8 +676,10 @@
       // Environmental Switch
       if (target.active || target.disabled) return false;
       target.active = true;
+      target.activatedAt = this.levelTime;
       SA.audio.playSwitch();
       effects.spawnRing(target.x, target.y, 72, '#38bdf8', 4, 0.35);
+      effects.spawnRing(target.x, target.y, 44, '#e0f2fe', 2.5, 0.22);
       effects.spawnBurst(target.x, target.y, '#38bdf8', 18, 70, 220, 3.5);
 
       if (target.mode === 'barrier') {
