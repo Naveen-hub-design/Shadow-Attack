@@ -1249,6 +1249,14 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
+        if (ob.cooldown <= 0) {
+          const readyR = ob.radius + 8 + Math.sin(time * 5) * 3;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, readyR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         if (ob.targeted && ob.cooldown <= 0) {
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 3;
