@@ -1379,6 +1379,21 @@
         }
         ctx.save();
         if (b.kind === 'moving_block') {
+          // Track rail showing block travel path
+          ctx.strokeStyle = 'rgba(129, 140, 248, 0.22)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 7]);
+          ctx.beginPath();
+          if (b.axis === 'x') {
+            ctx.moveTo(b.baseX - b.range + b.w / 2, b.baseY + b.h / 2);
+            ctx.lineTo(b.baseX + b.range + b.w / 2, b.baseY + b.h / 2);
+          } else {
+            ctx.moveTo(b.baseX + b.w / 2, b.baseY - b.range + b.h / 2);
+            ctx.lineTo(b.baseX + b.w / 2, b.baseY + b.range + b.h / 2);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
           ctx.fillStyle = '#181a36';
           ctx.strokeStyle = '#a5b4fc';
           ctx.lineWidth = 2.4;
