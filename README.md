@@ -79,6 +79,7 @@ Shadow Attack/
 ├── README.md           # Setup, mechanics, and gameplay documentation
 ├── .gitignore          # Standard OS/editor/temp ignores
 └── src/
+    ├── config.js       # Centralized arena, DPR, particle, and projectile constants
     ├── audio.js        # Procedural Web Audio API SFX & mute persistence
     ├── collision.js    # Circle/segment/rect/polygon & loop intersection math
     ├── effects.js      # Particles, shockwave rings, slashes, floating text, shake
