@@ -113,6 +113,11 @@
       this._tone(280, 110, 0.38, 'triangle', 0.16, 0.08);
     }
 
+    playClick() {
+      this.init();
+      this._tone(520, 680, 0.045, 'sine', 0.04);
+    }
+
     playCombo(combo = 2) {
       this.init();
       const base = 340 + Math.min(8, combo) * 45;
