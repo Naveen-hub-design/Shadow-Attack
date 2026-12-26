@@ -204,7 +204,8 @@
       } else if (this.type === 'shadow_lord') {
         this._updateShadowLord(dt, dirX, dirY, projectiles, effects);
       } else {
-        this.angle = Math.atan2(dirY, dirX);
+        const targetAngle = Math.atan2(dirY, dirX);
+        this.angle = C.angleLerp ? C.angleLerp(this.angle, targetAngle, Math.min(1, dt * 10)) : targetAngle;
         this.vx = dirX * this.speed + this.knockVx;
         this.vy = dirY * this.speed + this.knockVy;
       }
