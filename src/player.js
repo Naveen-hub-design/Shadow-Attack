@@ -27,6 +27,7 @@
       this.dashCount = 0;
       this.dashGhosts = [];
       this.ghostTimer = 0;
+      this.dashBufferTimer = 0;
     }
 
     reset(x, y) {
@@ -56,8 +57,14 @@
 
       const move = input.getMoveVector();
       const wantsDash = input.consumeDash();
+      if (wantsDash) {
+        this.dashBufferTimer = 0.12;
+      } else if (this.dashBufferTimer > 0) {
+        this.dashBufferTimer = Math.max(0, this.dashBufferTimer - dt);
+      }
 
-      if (wantsDash && !this.isDashing && this.dashCooldown <= 0) {
+      if (this.dashBufferTimer > 0 && !this.isDashing && this.dashCooldown <= 0) {
+        this.dashBufferTimer = 0;
         const dirX = move.x !== 0 || move.y !== 0 ? move.x : Math.cos(this.facing);
         const dirY = move.x !== 0 || move.y !== 0 ? move.y : Math.sin(this.facing);
         const mag = Math.hypot(dirX, dirY) || 1;
