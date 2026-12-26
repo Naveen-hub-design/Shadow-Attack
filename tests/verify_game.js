@@ -481,4 +481,27 @@ assert.strictEqual(z.x, 0, 'normalize(0,0).x should be 0');
 assert.strictEqual(z.y, 0, 'normalize(0,0).y should be 0');
 assert(Math.abs(C.angleLerp(0, Math.PI / 2, 0.5) - Math.PI / 4) < 1e-6, 'angleLerp midpoint should match');
 
+// 11. Test particle and projectile caps
+game.effects.clear();
+for (let i = 0; i < 30; i++) {
+  game.effects.spawnBurst(100, 100, '#c084fc', 12, 10, 50, 2);
+}
+assert(
+  game.effects.particles.length <= context.SA.CONFIG.MAX_PARTICLES,
+  'Particle count must stay within MAX_PARTICLES cap'
+);
+game.projectiles.length = 0;
+for (let i = 0; i < 90; i++) {
+  game.projectiles.push({ x: 400, y: 300, vx: 1, vy: 0, radius: 5, life: 5, color: '#fff' });
+}
+game.startLevel(1);
+for (let i = 0; i < 90; i++) {
+  game.projectiles.push({ x: 400, y: 300, vx: 1, vy: 0, radius: 5, life: 5, color: '#fff' });
+}
+game._updateGameplay(1 / 60);
+assert(
+  game.projectiles.length <= context.SA.CONFIG.MAX_PROJECTILES,
+  'Projectile count must stay within MAX_PROJECTILES cap'
+);
+
 console.log('ALL_TESTS_PASSED');
