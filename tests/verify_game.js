@@ -98,6 +98,7 @@ context.window.addEventListener = (evt, fn) => {
 };
 
 const scripts = [
+  'src/config.js',
   'src/audio.js',
   'src/input.js',
   'src/effects.js',
