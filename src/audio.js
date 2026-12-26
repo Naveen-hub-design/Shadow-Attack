@@ -6,7 +6,11 @@
   class SoundEngine {
     constructor() {
       this.ctx = null;
-      this.muted = localStorage.getItem(STORAGE_KEY) === 'true';
+      try {
+        this.muted = localStorage.getItem(STORAGE_KEY) === 'true';
+      } catch (_) {
+        this.muted = false;
+      }
     }
 
     init() {
@@ -28,7 +32,11 @@
 
     toggleMute() {
       this.muted = !this.muted;
-      localStorage.setItem(STORAGE_KEY, String(this.muted));
+      try {
+        localStorage.setItem(STORAGE_KEY, String(this.muted));
+      } catch (_) {
+        // Ignore storage errors
+      }
       return this.muted;
     }
 
