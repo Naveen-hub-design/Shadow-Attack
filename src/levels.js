@@ -1071,6 +1071,7 @@
           this.bannerBadge = 'ECLIPSE WARD ACTIVE';
           this.bannerText = 'Shadow Lord raised an Eclipse Ward! Strike BOTH Eclipse Pylons with your shadow to break it!';
           effects.spawnRing(lord.x, lord.y, 175, '#38bdf8', 5, 0.55);
+          effects.spawnRing(lord.x, lord.y, 110, '#e0f2fe', 3, 0.35);
           effects.spawnText(lord.x, lord.y - 52, 'PHASE II • ECLIPSE WARD!', '#38bdf8', 1.25);
         } else if (ev === 3) {
           this.phase = 2;
@@ -1082,6 +1083,7 @@
           this.bannerBadge = 'ETERNAL COLLAPSE';
           this.bannerText = 'Final Phase! Avoid void traps & nova rings — deliver the finishing Shadow Attack!';
           effects.spawnRing(lord.x, lord.y, 195, '#f43f5e', 5, 0.55);
+          effects.spawnRing(lord.x, lord.y, 125, '#fbbf24', 3.5, 0.35);
           effects.spawnText(lord.x, lord.y - 52, 'PHASE III • ETERNAL COLLAPSE!', '#f43f5e', 1.3);
         }
       }
