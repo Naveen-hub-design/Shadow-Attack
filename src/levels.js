@@ -407,6 +407,7 @@
       this.bannerText = 'Strike BOTH Chrono Runes within 9s to shatter the Vault Barrier and stun Wardens!';
       this.objectiveText = 'Light both Chrono Runes (0/2) & defeat Wave 2';
       effects.spawnRing(480, 290, 150, '#818cf8', 3, 0.45);
+      effects.spawnText(480, 220, 'TIMED RUNE TRIAL', '#818cf8', 1.25);
     }
 
     _spawnLevel3Wave3(enemies, effects) {
@@ -542,6 +543,7 @@
       this.bannerText = 'Three Aegis Wardens & Void Strikers! Use Obelisks and Eclipse Loops to break their formation.';
       this.objectiveText = 'Defeat Fortress Phalanx (6 remaining)';
       effects.spawnRing(480, 280, 170, '#f43f5e', 3, 0.45);
+      effects.spawnText(480, 220, 'IRON PHALANX', '#f43f5e', 1.25);
     }
 
     _spawnLevel4Wave3(enemies, effects) {
