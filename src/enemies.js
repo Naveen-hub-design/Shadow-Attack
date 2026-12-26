@@ -565,6 +565,10 @@
     }
   }
 
+  Enemy.create = function (type, x, y, options = {}) {
+    return new Enemy(type, x, y, options);
+  };
+
   SA.Enemy = Enemy;
   SA.ENEMY_SPECS = ENEMY_SPECS;
 })(window.SA = window.SA || {});
