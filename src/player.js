@@ -105,7 +105,8 @@
       }
 
       if (Math.hypot(this.vx, this.vy) > 18) {
-        this.facing = Math.atan2(this.vy, this.vx);
+        const targetAngle = Math.atan2(this.vy, this.vx);
+        this.facing = C.angleLerp ? C.angleLerp(this.facing, targetAngle, Math.min(1, dt * 18)) : targetAngle;
       }
 
       const prevX = this.x;
