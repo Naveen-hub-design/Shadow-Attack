@@ -233,6 +233,7 @@
       this.bannerText = 'Hit Conduit Switches with your Shadow Attack to drop barriers & collect Shadow Crystals!';
       this.objectiveText = `Defeat Wave 2 foes (${enemies.length} remaining)`;
       effects.spawnRing(480, 300, 180, '#a855f7', 3, 0.45);
+      effects.spawnText(480, 220, 'WAVE 2 INCOMING', '#c084fc', 1.25);
     }
 
     _spawnLevel2Wave3(enemies, effects) {
