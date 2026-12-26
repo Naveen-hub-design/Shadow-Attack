@@ -6,6 +6,21 @@
       return Math.max(min, Math.min(max, val));
     },
 
+    lerp(a, b, t) {
+      return a + (b - a) * t;
+    },
+
+    normalize(x, y) {
+      const len = Math.hypot(x, y);
+      return len > 0 ? { x: x / len, y: y / len } : { x: 0, y: 0 };
+    },
+
+    angleLerp(a, b, t) {
+      let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return a + diff * t;
+    },
+
     distSq(ax, ay, bx, by) {
       const dx = bx - ax;
       const dy = by - ay;
