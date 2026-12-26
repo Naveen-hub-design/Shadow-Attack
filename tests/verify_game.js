@@ -504,4 +504,11 @@ assert(
   'Projectile count must stay within MAX_PROJECTILES cap'
 );
 
+// 12. Test accuracy helper and total best score
+game.shadow.attacksFired = 4;
+game.shadow.attacksLanded = 3;
+assert.strictEqual(game.shadow.getAccuracyPercent(), 75, 'Accuracy 3/4 should be 75%');
+assert(typeof game.ui.getTotalBestScore() === 'number', 'getTotalBestScore should return a number');
+assert(game.ui.getTotalBestScore() > 0, 'Total best score should be positive after winning levels');
+
 console.log('ALL_TESTS_PASSED');
