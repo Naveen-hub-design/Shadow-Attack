@@ -579,6 +579,15 @@
 
         // Visual FX
         this.effects.render(ctx);
+
+        // Screen flash overlay for dramatic impacts
+        if (this.effects.flashAlpha > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = this.effects.flashAlpha;
+          ctx.fillStyle = this.effects.flashColor;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
       }
 
       ctx.restore();
