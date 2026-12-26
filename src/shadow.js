@@ -57,6 +57,11 @@
       return this.nodes.length >= 2 && this.cooldown <= 0;
     }
 
+    getAccuracyPercent() {
+      if (this.attacksFired <= 0) return 0;
+      return Math.round((this.attacksLanded / this.attacksFired) * 100);
+    }
+
     addEnergy(amount) {
       if (!this.resourceLimited) return;
       this.energy = C.clamp(this.energy + amount, 0, this.maxEnergy);
