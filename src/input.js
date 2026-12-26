@@ -7,6 +7,7 @@
       this.keys = new Set();
       this.justPressed = new Set();
       this.pointerAttackQueued = false;
+      this.attackBufferTimer = 0;
       this.mousePos = { x: canvas.width / 2, y: canvas.height / 2 };
 
       this._onKeyDown = this._onKeyDown.bind(this);
@@ -84,13 +85,21 @@
       return { x, y };
     }
 
+    hasAttackBuffered() {
+      return this.attackBufferTimer > 0;
+    }
+
     consumeAttack() {
       const keyHit = this.justPressed.has('Space') || this.justPressed.has('KeyJ');
       const mouseHit = this.pointerAttackQueued;
       this.justPressed.delete('Space');
       this.justPressed.delete('KeyJ');
       this.pointerAttackQueued = false;
-      return keyHit || mouseHit;
+      if (keyHit || mouseHit) {
+        this.attackBufferTimer = 0;
+        return true;
+      }
+      return false;
     }
 
     consumeDash() {
