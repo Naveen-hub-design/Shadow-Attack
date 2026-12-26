@@ -506,6 +506,19 @@
         ctx.arc(0, 0, this.type === 'sentinel' ? 9 : 5.5, 0, Math.PI * 2);
         ctx.fill();
       } else if (this.type === 'shadow_lord') {
+        const auraColor = this.bossPhase === 3
+          ? 'rgba(244, 63, 94, 0.28)'
+          : this.bossPhase === 2
+            ? 'rgba(56, 189, 248, 0.24)'
+            : 'rgba(217, 70, 239, 0.22)';
+        const lordAura = ctx.createRadialGradient(0, 0, 8, 0, 0, this.radius + 24);
+        lordAura.addColorStop(0, auraColor);
+        lordAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = lordAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 24, 0, Math.PI * 2);
+        ctx.fill();
+
         // Multi-layered Shadow Lord eclipse crown
         ctx.save();
         ctx.rotate(this.angle * 0.65);
