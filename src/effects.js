@@ -10,6 +10,8 @@
       this.shakeTime = 0;
       this.shakeMagnitude = 0;
       this.hitStop = 0;
+      this.flashAlpha = 0;
+      this.flashColor = '#ffffff';
     }
 
     clear() {
@@ -20,6 +22,12 @@
       this.shakeTime = 0;
       this.shakeMagnitude = 0;
       this.hitStop = 0;
+      this.flashAlpha = 0;
+    }
+
+    addFlash(color = '#ffffff', alpha = 0.22) {
+      this.flashColor = color;
+      this.flashAlpha = Math.max(this.flashAlpha, alpha);
     }
 
     addShake(magnitude, duration = 0.18) {
@@ -87,6 +95,9 @@
     }
 
     update(dt) {
+      if (this.flashAlpha > 0) {
+        this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.15);
+      }
       if (this.shakeTime > 0) {
         this.shakeTime = Math.max(0, this.shakeTime - dt);
         if (this.shakeTime === 0) this.shakeMagnitude = 0;
