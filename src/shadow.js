@@ -78,7 +78,8 @@
       }
 
       if (this.resourceLimited) {
-        this.energy = Math.min(this.maxEnergy, this.energy + this.regenPerSec * dt);
+        const regenScale = this.isLowEnergy() ? 1.35 : 1.0;
+        this.energy = Math.min(this.maxEnergy, this.energy + this.regenPerSec * regenScale * dt);
       }
 
       // Age existing nodes
