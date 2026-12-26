@@ -8,6 +8,7 @@
       this.justPressed = new Set();
       this.pointerAttackQueued = false;
       this.attackBufferTimer = 0;
+      this.lastInputMode = 'keyboard';
       this.mousePos = { x: canvas.width / 2, y: canvas.height / 2 };
 
       this._onKeyDown = this._onKeyDown.bind(this);
@@ -37,6 +38,7 @@
         this.justPressed.add(code);
       }
       this.keys.add(code);
+      this.lastInputMode = 'keyboard';
       SA.audio.init();
     }
 
@@ -48,6 +50,7 @@
       if (e.button === 0) {
         this._updateMouse(e);
         this.pointerAttackQueued = true;
+        this.lastInputMode = 'pointer';
         SA.audio.init();
       }
     }
