@@ -350,6 +350,10 @@
       }
 
       // 6. Update projectiles & collisions
+      const maxProj = (SA.CONFIG && SA.CONFIG.MAX_PROJECTILES) || 64;
+      if (this.projectiles.length > maxProj) {
+        this.projectiles.splice(0, this.projectiles.length - maxProj);
+      }
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const p = this.projectiles[i];
         p.x += p.vx * dt;
