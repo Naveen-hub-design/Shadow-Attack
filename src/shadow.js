@@ -62,6 +62,10 @@
       return Math.round((this.attacksLanded / this.attacksFired) * 100);
     }
 
+    isLowEnergy() {
+      return this.resourceLimited && this.energy / this.maxEnergy <= 0.25;
+    }
+
     addEnergy(amount) {
       if (!this.resourceLimited) return;
       this.energy = C.clamp(this.energy + amount, 0, this.maxEnergy);
