@@ -49,6 +49,10 @@
       this.lowEnergyWarningTimer = 0;
     }
 
+    hasReadyTrail() {
+      return this.nodes.length >= 2 && this.cooldown <= 0;
+    }
+
     addEnergy(amount) {
       if (!this.resourceLimited) return;
       this.energy = C.clamp(this.energy + amount, 0, this.maxEnergy);
