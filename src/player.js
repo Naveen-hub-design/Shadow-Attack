@@ -128,6 +128,10 @@
       }
 
       this.distanceMoved += C.dist(prevX, prevY, this.x, this.y);
+
+      if (!this.isDashing && Math.hypot(this.vx, this.vy) > 120 && Math.random() < dt * 8) {
+        effects.spawnBurst(this.x, this.y, 'rgba(192, 132, 252, 0.55)', 1, 10, 35, 1.8);
+      }
     }
 
     takeDamage(amount, fromX, fromY, effects) {
