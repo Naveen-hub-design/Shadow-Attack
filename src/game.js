@@ -668,10 +668,17 @@
     }
 
     _renderAmbientDust(ctx) {
+      const dustColors = {
+        1: '#a78bfa',
+        2: '#2dd4bf',
+        3: '#818cf8',
+        4: '#fb7185',
+        5: '#e879f9'
+      };
       ctx.save();
+      ctx.fillStyle = this.state === 'menu' ? '#a78bfa' : (dustColors[this.currentLevelId] || '#a78bfa');
       for (const d of this.ambientDust) {
         ctx.globalAlpha = d.alpha;
-        ctx.fillStyle = '#a78bfa';
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
         ctx.fill();
