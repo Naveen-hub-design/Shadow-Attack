@@ -57,6 +57,17 @@
       this.backdropLevelId = 1;
       this.backdropCanvas = this._buildBackdropCache(1);
       this._loop = this._loop.bind(this);
+      this._handleResize = this._handleResize.bind(this);
+      window.addEventListener('resize', this._handleResize);
+    }
+
+    _handleResize() {
+      const nextDpr = Math.min((SA.CONFIG && SA.CONFIG.MAX_DPR) || 2, Math.max(1, window.devicePixelRatio || 1));
+      if (nextDpr === this.dpr) return;
+      this.dpr = nextDpr;
+      this.canvas.width = this.arena.width * this.dpr;
+      this.canvas.height = this.arena.height * this.dpr;
+      this.backdropCanvas = this._buildBackdropCache(this.backdropLevelId);
     }
 
     _getLevelPalette(levelId) {
