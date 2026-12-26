@@ -428,6 +428,15 @@
         ctx.beginPath();
         ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
         ctx.stroke();
+        if (this.shielded) {
+          ctx.fillStyle = '#c7d2fe';
+          for (let i = 0; i < 3; i++) {
+            const ra = (i / 3) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(Math.cos(ra) * (this.radius + 6), Math.sin(ra) * (this.radius + 6), 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         if (this.invulnerable) {
           ctx.rotate(time * 3.4);
           ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
