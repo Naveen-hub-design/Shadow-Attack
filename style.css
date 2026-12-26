@@ -874,4 +874,12 @@ kbd {
   .hud-center {
     display: none;
   }
+  .hud-left,
+  .hud-right {
+    min-width: 0;
+    padding: 8px 10px;
+  }
+  .game-title {
+    font-size: 2.2rem;
+  }
 }
