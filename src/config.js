@@ -1,7 +1,12 @@
 (function (SA) {
   'use strict';
 
+  /**
+   * Centralized configuration constants for Shadow Attack.
+   * Shared across rendering, physics, particle caps, and progression.
+   */
   SA.CONFIG = {
+    VERSION: '2.0.0',
     ARENA_WIDTH: 960,
     ARENA_HEIGHT: 600,
     ARENA_MARGIN: 22,
