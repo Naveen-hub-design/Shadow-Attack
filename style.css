@@ -334,6 +334,12 @@ body {
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--accent-cyan);
+  animation: bossPhasePulse 2s ease-in-out infinite;
+}
+
+@keyframes bossPhasePulse {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; text-shadow: 0 0 10px rgba(56, 189, 248, 0.7); }
 }
 
 .boss-bar-track {
