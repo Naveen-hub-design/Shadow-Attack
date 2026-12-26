@@ -471,4 +471,14 @@ assert.strictEqual(migratedUI.isLevelUnlocked(2), true, 'Migrated completed Leve
 assert.strictEqual(migratedUI.isLevelUnlocked(3), false, 'Migrated incomplete Level 2 should keep Level 3 locked');
 assert(storage['shadowAttack_progress_v2'], 'Migration should write shadowAttack_progress_v2');
 
+// 10. Test collision math helpers
+const C = context.SA.Collision;
+assert.strictEqual(C.lerp(0, 10, 0.5), 5, 'lerp midpoint should be 5');
+const n = C.normalize(3, 4);
+assert(Math.abs(n.x - 0.6) < 1e-6 && Math.abs(n.y - 0.8) < 1e-6, 'normalize(3,4) should equal (0.6, 0.8)');
+const z = C.normalize(0, 0);
+assert.strictEqual(z.x, 0, 'normalize(0,0).x should be 0');
+assert.strictEqual(z.y, 0, 'normalize(0,0).y should be 0');
+assert(Math.abs(C.angleLerp(0, Math.PI / 2, 0.5) - Math.PI / 4) < 1e-6, 'angleLerp midpoint should match');
+
 console.log('ALL_TESTS_PASSED');
