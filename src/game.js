@@ -483,6 +483,7 @@
         score: finalScore,
         timeBonus,
         hpBonus,
+        accuracy: this.shadow.getAccuracyPercent(),
         elapsedTime: this.elapsedTime,
         maxCombo: this.maxCombo,
         eclipseHits: this.eclipseHits,

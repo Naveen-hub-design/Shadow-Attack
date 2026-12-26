@@ -363,7 +363,7 @@
       }
     }
 
-    showWinScreen({ levelId, score, timeBonus = 0, hpBonus = 0, elapsedTime, maxCombo, eclipseHits, isNewBest }) {
+    showWinScreen({ levelId, score, timeBonus = 0, hpBonus = 0, accuracy = 0, elapsedTime, maxCombo, eclipseHits, isNewBest }) {
       const meta = SA.LEVEL_METADATA.find((m) => m.id === levelId);
       const isFinalVictory = levelId === TOTAL_LEVELS;
       document.getElementById('win-eyebrow').textContent = isFinalVictory ? 'CAMPAIGN VICTORY' : 'MISSION COMPLETE';
@@ -374,8 +374,9 @@
       const baseMsg = isFinalVictory
         ? 'The Shadow Lord is vanquished! You have mastered all 5 trials of Shadow Attack!'
         : `Level ${levelId} cleared!`;
+      const accText = accuracy > 0 ? `, Accuracy ${accuracy}%` : '';
       document.getElementById('win-subtitle').textContent =
-        `${baseMsg} (Time Bonus +${timeBonus}, Health Bonus +${hpBonus})`;
+        `${baseMsg} (Time Bonus +${timeBonus}, Health Bonus +${hpBonus}${accText})`;
 
       document.getElementById('win-score').textContent = score.toLocaleString();
       document.getElementById('win-time').textContent = this.game.hud.formatTime(elapsedTime);
