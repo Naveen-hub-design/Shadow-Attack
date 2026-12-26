@@ -293,6 +293,9 @@
 
       SA.audio.playShadowAttack(nodeCount, isEclipse);
       effects.addShake(isEclipse ? 9 : 4.5, isEclipse ? 0.22 : 0.12);
+      if (isEclipse && typeof effects.addFlash === 'function') {
+        effects.addFlash('#38bdf8', 0.14);
+      }
 
       // Apply damage to marked enemies
       let hitCount = 0;
