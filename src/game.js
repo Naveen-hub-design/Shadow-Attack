@@ -7,9 +7,9 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
-      const logicalW = 960;
-      const logicalH = 600;
-      this.dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      const logicalW = (SA.CONFIG && SA.CONFIG.ARENA_WIDTH) || 960;
+      const logicalH = (SA.CONFIG && SA.CONFIG.ARENA_HEIGHT) || 600;
+      this.dpr = Math.min((SA.CONFIG && SA.CONFIG.MAX_DPR) || 2, Math.max(1, window.devicePixelRatio || 1));
       if (this.dpr > 1 && typeof canvas.getContext === 'function') {
         canvas.width = logicalW * this.dpr;
         canvas.height = logicalH * this.dpr;
@@ -17,7 +17,7 @@
       this.arena = {
         width: logicalW,
         height: logicalH,
-        margin: 22
+        margin: (SA.CONFIG && SA.CONFIG.ARENA_MARGIN) || 22
       };
 
       this.input = new SA.InputManager(canvas);
@@ -186,6 +186,10 @@
       if (showMenuScreen) {
         this.ui.showScreen('menu');
       }
+    }
+
+    isPlayableState() {
+      return this.state === 'playing' || this.state === 'paused';
     }
 
     togglePause() {
